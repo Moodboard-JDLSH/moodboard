@@ -1,0 +1,35 @@
+:root {
+  --paper: #f7f3ec;
+  --ink: #171412;
+  --accent: #ff6b57;
+  --radius: 12px;
+  --bs-body-bg: var(--paper);
+  --bs-body-color: var(--ink);
+  --bs-body-font-family: Inter, sans-serif;
+}
+h1,
+h2,
+.brand {
+  font-family: "Playfair Display", serif;
+}
+.btn-accent {
+  --bs-btn-bg: var(--accent);
+  --bs-btn-color: var(--ink);
+  --bs-btn-hover-bg: #ff8574;
+  --bs-btn-hover-color: var(--ink);
+  --bs-btn-active-bg: #ff8574;
+  --bs-btn-border-radius: 24px;
+  font-weight: 600;
+}
+.tile {
+  border-radius: var(--radius);
+  padding: 1rem;
+  min-height: 140px;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.12);
+}
+.drag {
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
