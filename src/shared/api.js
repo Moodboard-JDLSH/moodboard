@@ -1,13 +1,18 @@
 export async function apiRequest(path, options = {}) {
   const { headers, body, ...rest } = options;
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   const init = {
     credentials: "include",
     headers: {
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(body !== undefined && !isFormData
+        ? { "Content-Type": "application/json" }
+        : {}),
       ...headers,
     },
     ...(body !== undefined
-      ? { body: typeof body === "string" ? body : JSON.stringify(body) }
+      ? {
+          body: isFormData || typeof body === "string" ? body : JSON.stringify(body),
+        }
       : {}),
     ...rest,
   };

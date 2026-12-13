@@ -1,0 +1,556 @@
+import { useEffect, useState } from "react";
+import { BOARD_CATEGORIES, NOTE_COLORS, SWATCH_PRESETS } from "./constants";
+
+const HEX_COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+function describeItem(item) {
+  if (item.text) {
+    return item.text;
+  }
+  if (item.type === "swatch") {
+    return item.src || "Colour swatch";
+  }
+  if (item.type === "link") {
+    return item.src || "Link card";
+  }
+  if (item.type === "image") {
+    return "Image";
+  }
+  if (item.type === "note") {
+    return "Sticky note";
+  }
+  return "Text block";
+}
+
+export default function SidebarPanels({
+  board,
+  items,
+  selectedItem,
+  canEdit,
+  onSelectItem,
+  onUpdateItem,
+  onDeleteItem,
+  onDuplicateItem,
+  onReorderLayer,
+  onUpdateBoardMeta,
+}) {
+  const [activeTab, setActiveTab] = useState("inspector");
+  const [metaTitle, setMetaTitle] = useState(board.title || "");
+  const [metaCategory, setMetaCategory] = useState(board.category || "uiux");
+  const [metaVisibility, setMetaVisibility] = useState(board.visibility || "private");
+  const [metaTags, setMetaTags] = useState((board.tags || []).join(", "));
+  const [swatchHex, setSwatchHex] = useState("#ff6b57");
+
+  useEffect(() => {
+    setMetaTitle(board.title || "");
+    setMetaCategory(board.category || "uiux");
+    setMetaVisibility(board.visibility || "private");
+    setMetaTags((board.tags || []).join(", "));
+  }, [board.category, board.tags, board.title, board.visibility]);
+
+  useEffect(() => {
+    if (selectedItem?.type === "swatch") {
+      setSwatchHex(selectedItem.src || "#ff6b57");
+    }
+  }, [selectedItem]);
+
+  const layersTopToBottom = [...items].sort((a, b) => (b.z || 0) - (a.z || 0));
+
+  function handleMetaSubmit(event) {
+    event.preventDefault();
+    const trimmed = metaTitle.trim();
+    if (!trimmed) {
+      return;
+    }
+    const tags = metaTags
+      .split(",")
+      .map((part) => part.trim().toLowerCase())
+      .filter(Boolean)
+      .slice(0, 15);
+
+    onUpdateBoardMeta({
+      title: trimmed,
+      category: metaCategory,
+      ...(board.myRole === "owner" ? { visibility: metaVisibility } : {}),
+      tags,
+    });
+  }
+
+  return (
+    <aside
+      className="surface-card p-3 h-100 d-flex flex-column"
+      aria-label="Editor panels"
+    >
+      <div className="btn-group w-100 mb-3" role="tablist" aria-label="Editor sidebar">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "inspector"}
+          className={`btn btn-sm ${
+            activeTab === "inspector" ? "btn-dark" : "btn-outline-dark"
+          }`}
+          onClick={() => setActiveTab("inspector")}
+        >
+          Inspector
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "layers"}
+          className={`btn btn-sm ${
+            activeTab === "layers" ? "btn-dark" : "btn-outline-dark"
+          }`}
+          onClick={() => setActiveTab("layers")}
+        >
+          Layers ({items.length})
+        </button>
+      </div>
+
+      {activeTab === "inspector" ? (
+        selectedItem ? (
+          <div className="d-grid gap-3">
+            <div className="d-flex align-items-center justify-content-between">
+              <span className="badge text-bg-light border text-uppercase">
+                {selectedItem.type}
+              </span>
+              <button
+                type="button"
+                className="btn btn-link btn-sm link-dark p-0"
+                onClick={() => onSelectItem(null)}
+              >
+                Deselect
+              </button>
+            </div>
+
+            {selectedItem.type === "swatch" && (
+              <div>
+                <label
+                  htmlFor="swatch-color-input"
+                  className="form-label fw-semibold small"
+                >
+                  Swatch colour
+                </label>
+                <div className="d-flex gap-2 align-items-center mb-2">
+                  <input
+                    id="swatch-color-input"
+                    type="color"
+                    className="form-control form-control-color"
+                    value={HEX_COLOR_RE.test(swatchHex) ? swatchHex : "#ff6b57"}
+                    onChange={(e) => {
+                      setSwatchHex(e.target.value);
+                      onUpdateItem(selectedItem.id, { src: e.target.value });
+                    }}
+                    disabled={!canEdit}
+                  />
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    aria-label="Hex colour code"
+                    value={swatchHex}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setSwatchHex(next);
+                      if (HEX_COLOR_RE.test(next)) {
+                        onUpdateItem(selectedItem.id, { src: next.toLowerCase() });
+                      }
+                    }}
+                    disabled={!canEdit}
+                  />
+                </div>
+                <div className="d-flex flex-wrap gap-1">
+                  {SWATCH_PRESETS.map((preset) => (
+                    <button
+                      key={preset.hex}
+                      type="button"
+                      title={preset.label}
+                      aria-label={`Select ${preset.label}`}
+                      className="btn p-0"
+                      style={{
+                        width: "24px",
+                        height: "24px",
+                        borderRadius: "6px",
+                        backgroundColor: preset.hex,
+                        border: "1px solid rgb(23 20 18 / 0.25)",
+                      }}
+                      onClick={() => {
+                        setSwatchHex(preset.hex);
+                        onUpdateItem(selectedItem.id, {
+                          src: preset.hex,
+                          text: selectedItem.text || preset.label,
+                        });
+                      }}
+                      disabled={!canEdit}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {selectedItem.type === "note" && (
+              <div>
+                <span className="form-label fw-semibold small d-block">Note tone</span>
+                <div className="d-flex flex-wrap gap-2">
+                  {NOTE_COLORS.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      aria-label={`Set note colour ${hex}`}
+                      className="btn p-0"
+                      style={{
+                        width: "28px",
+                        height: "28px",
+                        borderRadius: "8px",
+                        backgroundColor: hex,
+                        border:
+                          (selectedItem.src || "#ffe29a") === hex
+                            ? "2px solid var(--ink)"
+                            : "1px solid rgb(23 20 18 / 0.25)",
+                      }}
+                      onClick={() => onUpdateItem(selectedItem.id, { src: hex })}
+                      disabled={!canEdit}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="inspector-text" className="form-label fw-semibold small">
+                {selectedItem.type === "image"
+                  ? "Caption"
+                  : selectedItem.type === "swatch"
+                    ? "Swatch name"
+                    : selectedItem.type === "link"
+                      ? "Link title"
+                      : "Text"}
+              </label>
+              <textarea
+                id="inspector-text"
+                rows={
+                  selectedItem.type === "note" || selectedItem.type === "text" ? 4 : 2
+                }
+                className="form-control form-control-sm"
+                value={selectedItem.text || ""}
+                onChange={(e) => onUpdateItem(selectedItem.id, { text: e.target.value })}
+                maxLength={2000}
+                disabled={!canEdit}
+              />
+            </div>
+
+            {selectedItem.type === "link" && selectedItem.src && (
+              <div>
+                <span className="form-label fw-semibold small d-block">Destination</span>
+                <a
+                  href={selectedItem.src}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="small link-dark text-break d-inline-block"
+                >
+                  {selectedItem.src}
+                </a>
+              </div>
+            )}
+
+            <div className="row g-2">
+              <div className="col-6">
+                <label htmlFor="inspector-x" className="form-label small mb-1">
+                  X
+                </label>
+                <input
+                  id="inspector-x"
+                  type="number"
+                  className="form-control form-control-sm"
+                  value={Math.round(selectedItem.x || 0)}
+                  onChange={(e) =>
+                    onUpdateItem(selectedItem.id, { x: Number(e.target.value) || 0 })
+                  }
+                  disabled={!canEdit}
+                />
+              </div>
+              <div className="col-6">
+                <label htmlFor="inspector-y" className="form-label small mb-1">
+                  Y
+                </label>
+                <input
+                  id="inspector-y"
+                  type="number"
+                  className="form-control form-control-sm"
+                  value={Math.round(selectedItem.y || 0)}
+                  onChange={(e) =>
+                    onUpdateItem(selectedItem.id, { y: Number(e.target.value) || 0 })
+                  }
+                  disabled={!canEdit}
+                />
+              </div>
+              <div className="col-6">
+                <label htmlFor="inspector-w" className="form-label small mb-1">
+                  Width
+                </label>
+                <input
+                  id="inspector-w"
+                  type="number"
+                  min={60}
+                  max={4000}
+                  className="form-control form-control-sm"
+                  value={Math.round(selectedItem.width || 220)}
+                  onChange={(e) =>
+                    onUpdateItem(selectedItem.id, {
+                      width: Math.max(60, Number(e.target.value) || 60),
+                    })
+                  }
+                  disabled={!canEdit}
+                />
+              </div>
+              <div className="col-6">
+                <label htmlFor="inspector-h" className="form-label small mb-1">
+                  Height
+                </label>
+                <input
+                  id="inspector-h"
+                  type="number"
+                  min={50}
+                  max={4000}
+                  className="form-control form-control-sm"
+                  value={Math.round(selectedItem.height || 160)}
+                  onChange={(e) =>
+                    onUpdateItem(selectedItem.id, {
+                      height: Math.max(50, Number(e.target.value) || 50),
+                    })
+                  }
+                  disabled={!canEdit}
+                />
+              </div>
+              <div className="col-12">
+                <label htmlFor="inspector-rot" className="form-label small mb-1">
+                  Rotation (degrees)
+                </label>
+                <input
+                  id="inspector-rot"
+                  type="number"
+                  min={-360}
+                  max={360}
+                  className="form-control form-control-sm"
+                  value={Math.round(selectedItem.rotation || 0)}
+                  onChange={(e) =>
+                    onUpdateItem(selectedItem.id, {
+                      rotation: Math.max(
+                        -360,
+                        Math.min(360, Number(e.target.value) || 0),
+                      ),
+                    })
+                  }
+                  disabled={!canEdit}
+                />
+              </div>
+            </div>
+
+            {canEdit && (
+              <div className="d-grid gap-2 pt-2 border-top">
+                <div
+                  className="btn-group btn-group-sm"
+                  role="group"
+                  aria-label="Layer order"
+                >
+                  <button
+                    type="button"
+                    className="btn btn-outline-dark"
+                    onClick={() => onReorderLayer(selectedItem.id, "forward")}
+                  >
+                    Forward
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-dark"
+                    onClick={() => onReorderLayer(selectedItem.id, "backward")}
+                  >
+                    Backward
+                  </button>
+                </div>
+                <div className="d-flex gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-outline-dark btn-sm rounded-pill flex-grow-1"
+                    onClick={() => onDuplicateItem(selectedItem.id)}
+                  >
+                    Duplicate
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-danger btn-sm rounded-pill flex-grow-1"
+                    onClick={() => onDeleteItem(selectedItem.id)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="d-grid gap-3">
+            <form onSubmit={handleMetaSubmit} className="d-grid gap-2">
+              <h2 className="h5 mb-1">Board details</h2>
+              <div>
+                <label
+                  htmlFor="board-meta-title"
+                  className="form-label small fw-semibold"
+                >
+                  Title
+                </label>
+                <input
+                  id="board-meta-title"
+                  type="text"
+                  className="form-control form-control-sm"
+                  value={metaTitle}
+                  onChange={(e) => setMetaTitle(e.target.value)}
+                  maxLength={120}
+                  disabled={!canEdit}
+                  required
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="board-meta-category"
+                  className="form-label small fw-semibold"
+                >
+                  Category
+                </label>
+                <select
+                  id="board-meta-category"
+                  className="form-select form-select-sm"
+                  value={metaCategory}
+                  onChange={(e) => setMetaCategory(e.target.value)}
+                  disabled={!canEdit}
+                >
+                  {BOARD_CATEGORIES.map((entry) => (
+                    <option key={entry.value} value={entry.value}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {board.myRole === "owner" && (
+                <div>
+                  <label
+                    htmlFor="board-meta-visibility"
+                    className="form-label small fw-semibold"
+                  >
+                    Visibility
+                  </label>
+                  <select
+                    id="board-meta-visibility"
+                    className="form-select form-select-sm"
+                    value={metaVisibility}
+                    onChange={(e) => setMetaVisibility(e.target.value)}
+                  >
+                    <option value="private">Private</option>
+                    <option value="public">Public</option>
+                  </select>
+                </div>
+              )}
+              <div>
+                <label htmlFor="board-meta-tags" className="form-label small fw-semibold">
+                  Tags
+                </label>
+                <input
+                  id="board-meta-tags"
+                  type="text"
+                  className="form-control form-control-sm"
+                  placeholder="minimal, editorial"
+                  value={metaTags}
+                  onChange={(e) => setMetaTags(e.target.value)}
+                  disabled={!canEdit}
+                />
+              </div>
+              {canEdit && (
+                <button type="submit" className="btn btn-accent btn-sm mt-1">
+                  Apply board details
+                </button>
+              )}
+            </form>
+
+            <div className="pt-3 border-top small text-body-secondary">
+              <p className="fw-semibold text-dark mb-1">Canvas tips</p>
+              <ul className="ps-3 mb-0">
+                <li>Click an item to drag, resize, or rotate.</li>
+                <li>Drag empty paper to pan; scroll to zoom.</li>
+                <li>Drop PNG, JPEG, WebP, or GIF files directly onto the canvas.</li>
+                <li>Press Ctrl+Z / Ctrl+Y for undo and redo.</li>
+              </ul>
+            </div>
+          </div>
+        )
+      ) : layersTopToBottom.length === 0 ? (
+        <p className="small text-body-secondary mb-0">
+          No layers yet. Add an item from the toolbar.
+        </p>
+      ) : (
+        <ul
+          className="list-group list-group-flush overflow-auto"
+          style={{ maxHeight: "56vh" }}
+        >
+          {layersTopToBottom.map((item, idx) => {
+            const isSelected = selectedItem?.id === item.id;
+            return (
+              <li
+                key={item.id}
+                className="list-group-item px-2 py-2 d-flex align-items-center gap-2"
+                style={{
+                  background: isSelected ? "var(--paper)" : "transparent",
+                  borderRadius: "8px",
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn btn-link link-dark text-decoration-none text-start p-0 flex-grow-1 text-truncate"
+                  onClick={() => onSelectItem(item.id)}
+                >
+                  <span className="badge text-bg-light border me-2 text-uppercase">
+                    {item.type}
+                  </span>
+                  <span className="small">{describeItem(item)}</span>
+                </button>
+                {canEdit && (
+                  <div
+                    className="btn-group btn-group-sm"
+                    role="group"
+                    aria-label="Reorder layer"
+                  >
+                    <button
+                      type="button"
+                      className="btn btn-outline-dark"
+                      title="Bring forward"
+                      aria-label="Bring forward"
+                      disabled={idx === 0}
+                      onClick={() => onReorderLayer(item.id, "forward")}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-dark"
+                      title="Send backward"
+                      aria-label="Send backward"
+                      disabled={idx === layersTopToBottom.length - 1}
+                      onClick={() => onReorderLayer(item.id, "backward")}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-danger"
+                      title="Delete layer"
+                      aria-label="Delete layer"
+                      onClick={() => onDeleteItem(item.id)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </aside>
+  );
+}
