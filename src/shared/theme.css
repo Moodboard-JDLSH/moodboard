@@ -33,3 +33,43 @@ h2,
   touch-action: none;
   user-select: none;
 }
+.surface-card {
+  background: #ffffff;
+  border: 1px solid rgb(23 20 18 / 0.12);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.12);
+}
+.avatar-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.avatar-badge-lg {
+  width: 72px;
+  height: 72px;
+  font-size: 1.5rem;
+}
+.form-control {
+  border-radius: var(--radius);
+  border-color: rgb(23 20 18 / 0.25);
+  color: var(--ink);
+}
+.form-control:focus {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 0.2rem rgb(255 107 87 / 0.35);
+}
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

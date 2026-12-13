@@ -12,6 +12,7 @@ const envSchema = z.object({
   MONGODB_URI: z.string().min(1),
   CLIENT_ORIGIN: z.string().min(1).default("http://localhost:5173"),
   JWT_SECRET: z.string().min(16),
+  JWT_EXPIRES_IN: z.string().min(1).default("7d"),
   OPENAI_API_KEY: z.string().optional().default(""),
 });
 
