@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Layer, Rect, Stage, Transformer } from "react-konva";
+import { Circle, Group, Layer, Rect, Stage, Text, Transformer } from "react-konva";
 import CanvasItem from "./CanvasItem";
 import { MAX_ZOOM, MIN_ZOOM, THEME_COLORS } from "./constants";
 
@@ -16,6 +16,7 @@ const BoardCanvas = forwardRef(function BoardCanvas(
     selectedId,
     canEdit,
     zoom,
+    cursors = [],
     onZoomChange,
     onSelect,
     onChangeItem,
@@ -23,12 +24,14 @@ const BoardCanvas = forwardRef(function BoardCanvas(
     onUndo,
     onRedo,
     onDropImageFile,
+    onCursorMove,
   },
   ref,
 ) {
   const containerRef = useRef(null);
   const stageRef = useRef(null);
   const transformerRef = useRef(null);
+  const cursorLayerRef = useRef(null);
   const nodeMapRef = useRef(new Map());
 
   const [stageSize, setStageSize] = useState({ width: 820, height: 560 });
@@ -138,6 +141,7 @@ const BoardCanvas = forwardRef(function BoardCanvas(
         }
 
         const transformer = transformerRef.current;
+        const cursorLayer = cursorLayerRef.current;
         const previousNodes = transformer ? transformer.nodes() : [];
         const previousScale = { x: stage.scaleX(), y: stage.scaleY() };
         const previousPos = stage.position();
@@ -145,6 +149,9 @@ const BoardCanvas = forwardRef(function BoardCanvas(
         try {
           if (transformer) {
             transformer.nodes([]);
+          }
+          if (cursorLayer) {
+            cursorLayer.visible(false);
           }
           stage.scale({ x: 1, y: 1 });
           stage.position({ x: 0, y: 0 });
@@ -209,6 +216,9 @@ const BoardCanvas = forwardRef(function BoardCanvas(
               "PNG export was blocked by an external image without cross-origin permissions.",
           };
         } finally {
+          if (cursorLayer) {
+            cursorLayer.visible(true);
+          }
           stage.scale(previousScale);
           stage.position(previousPos);
           if (transformer && previousNodes.length > 0) {
@@ -312,6 +322,18 @@ const BoardCanvas = forwardRef(function BoardCanvas(
         draggable
         onWheel={handleWheel}
         onMouseDown={handleStageMouseDown}
+        onMouseMove={() => {
+          if (!onCursorMove || !stageRef.current) {
+            return;
+          }
+          const pointer = stageRef.current.getPointerPosition();
+          if (pointer) {
+            onCursorMove(
+              (pointer.x - stagePos.x) / zoom,
+              (pointer.y - stagePos.y) / zoom,
+            );
+          }
+        }}
         onTouchStart={handleStageMouseDown}
         onDragEnd={(event) => {
           if (event.target === stageRef.current) {
@@ -359,6 +381,34 @@ const BoardCanvas = forwardRef(function BoardCanvas(
               }}
             />
           )}
+        </Layer>
+        <Layer ref={cursorLayerRef} listening={false}>
+          {cursors.map((cursor) => (
+            <Group key={cursor.socketId} x={cursor.x} y={cursor.y}>
+              <Circle
+                radius={5}
+                fill={cursor.color || THEME_COLORS.accent}
+                stroke={THEME_COLORS.white}
+                strokeWidth={2}
+              />
+              <Rect
+                x={8}
+                y={6}
+                width={Math.max(48, (cursor.name || "User").length * 7 + 14)}
+                height={20}
+                fill={cursor.color || THEME_COLORS.ink}
+                cornerRadius={6}
+              />
+              <Text
+                x={14}
+                y={10}
+                text={cursor.name || "User"}
+                fontFamily="Inter, sans-serif"
+                fontSize={11}
+                fill={THEME_COLORS.white}
+              />
+            </Group>
+          ))}
         </Layer>
       </Stage>
 

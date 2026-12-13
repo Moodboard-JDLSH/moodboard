@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useBoardCollab } from "../../shared/collabSocket";
 import BoardCanvas from "./BoardCanvas";
 import BoardListPage from "./BoardListPage";
 import {
@@ -57,6 +58,8 @@ function BoardEditorWorkspace({ boardId }) {
   const autosaveTimerRef = useRef(null);
   const dirtyRef = useRef(false);
   const revisionRef = useRef(0);
+  const localEditSeqRef = useRef(0);
+  const lastSyncedSeqRef = useRef(0);
 
   const [board, setBoard] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -74,6 +77,36 @@ function BoardEditorWorkspace({ boardId }) {
 
   const items = history.present;
   const canEdit = board?.myRole === "owner" || board?.myRole === "editor";
+
+  const handleRemoteItems = useCallback((remoteItems) => {
+    setHistory((prev) => ({
+      ...prev,
+      present: remoteItems,
+    }));
+  }, []);
+
+  const handleTeamUpdated = useCallback(async () => {
+    try {
+      const data = await getBoard(boardId);
+      setBoard(data.board);
+    } catch {
+      return;
+    }
+  }, [boardId]);
+
+  const { presence, cursors, emitItems, emitCursor } = useBoardCollab({
+    boardId: board?._id,
+    enabled: Boolean(board),
+    onRemoteItems: handleRemoteItems,
+    onTeamUpdated: handleTeamUpdated,
+  });
+
+  useEffect(() => {
+    if (localEditSeqRef.current > lastSyncedSeqRef.current) {
+      lastSyncedSeqRef.current = localEditSeqRef.current;
+      emitItems(items);
+    }
+  }, [emitItems, items]);
 
   const selectedItem = useMemo(
     () => items.find((item) => item.id === selectedId) || null,
@@ -107,6 +140,7 @@ function BoardEditorWorkspace({ boardId }) {
 
   const commitItems = useCallback((updater) => {
     revisionRef.current += 1;
+    localEditSeqRef.current += 1;
     dirtyRef.current = true;
     setSaveState("dirty");
     setHistory((prev) => {
@@ -184,6 +218,7 @@ function BoardEditorWorkspace({ boardId }) {
       }
       const previous = prev.past[prev.past.length - 1];
       revisionRef.current += 1;
+      localEditSeqRef.current += 1;
       dirtyRef.current = true;
       setSaveState("dirty");
       return {
@@ -204,6 +239,7 @@ function BoardEditorWorkspace({ boardId }) {
       }
       const [next, ...rest] = prev.future;
       revisionRef.current += 1;
+      localEditSeqRef.current += 1;
       dirtyRef.current = true;
       setSaveState("dirty");
       return {
@@ -463,6 +499,7 @@ function BoardEditorWorkspace({ boardId }) {
       <Toolbar
         board={board}
         canEdit={canEdit}
+        presence={presence}
         canUndo={history.past.length > 0}
         canRedo={history.future.length > 0}
         zoom={zoom}
@@ -506,6 +543,7 @@ function BoardEditorWorkspace({ boardId }) {
             selectedId={selectedId}
             canEdit={canEdit}
             zoom={zoom}
+            cursors={cursors}
             onZoomChange={setZoom}
             onSelect={setSelectedId}
             onChangeItem={handleChangeItem}
@@ -513,6 +551,7 @@ function BoardEditorWorkspace({ boardId }) {
             onUndo={handleUndo}
             onRedo={handleRedo}
             onDropImageFile={handleUploadFile}
+            onCursorMove={emitCursor}
           />
         </div>
         <div className="col-12 col-lg-4 col-xl-3">
