@@ -1,8 +1,4 @@
-export default function Auth() {
-  return (
-    <section>
-      <h1>Log in</h1>
-      <p>Login, signup and profile go here.</p>
-    </section>
-  );
-}
+export { default as LoginPage } from "./LoginPage";
+export { default as SignupPage } from "./SignupPage";
+export { default as ProfilePage } from "./ProfilePage";
+export { default } from "./LoginPage";

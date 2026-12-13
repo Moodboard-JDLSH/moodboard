@@ -1,10 +1,12 @@
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./shared/theme.css";
+import { AuthProvider } from "./shared/AuthContext";
 import Layout from "./shared/Layout";
+import ProtectedRoute from "./shared/ProtectedRoute";
 import Landing from "./pages/Landing";
-import Auth from "./modules/auth";
+import { LoginPage, ProfilePage, SignupPage } from "./modules/auth";
 import Editor from "./modules/editor";
 import Collab from "./modules/collab";
 import Explore from "./modules/explore";
@@ -12,15 +14,22 @@ import Smart from "./modules/smart";
 
 createRoot(document.getElementById("root")).render(
   <BrowserRouter>
-    <Routes>
-      <Route element={<Layout />}>
-        <Route path="/" element={<Landing />} />
-        <Route path="/login" element={<Auth />} />
-        <Route path="/editor" element={<Editor />} />
-        <Route path="/team" element={<Collab />} />
-        <Route path="/explore" element={<Explore />} />
-        <Route path="/generate" element={<Smart />} />
-      </Route>
-    </Routes>
+    <AuthProvider>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/" element={<Landing />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/register" element={<Navigate to="/signup" replace />} />
+          <Route path="/explore" element={<Explore />} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/editor" element={<Editor />} />
+            <Route path="/team" element={<Collab />} />
+            <Route path="/generate" element={<Smart />} />
+          </Route>
+        </Route>
+      </Routes>
+    </AuthProvider>
   </BrowserRouter>,
 );
