@@ -7,7 +7,7 @@ import Layout from "./shared/Layout";
 import ProtectedRoute from "./shared/ProtectedRoute";
 import Landing from "./pages/Landing";
 import { LoginPage, ProfilePage, SignupPage } from "./modules/auth";
-import Editor from "./modules/editor";
+import Editor, { BoardListPage } from "./modules/editor";
 import Collab from "./modules/collab";
 import Explore from "./modules/explore";
 import Smart from "./modules/smart";
@@ -24,7 +24,9 @@ createRoot(document.getElementById("root")).render(
           <Route path="/explore" element={<Explore />} />
           <Route element={<ProtectedRoute />}>
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/boards" element={<BoardListPage />} />
             <Route path="/editor" element={<Editor />} />
+            <Route path="/editor/:boardId" element={<Editor />} />
             <Route path="/team" element={<Collab />} />
             <Route path="/generate" element={<Smart />} />
           </Route>
