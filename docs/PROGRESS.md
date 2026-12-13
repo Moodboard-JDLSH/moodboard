@@ -1,6 +1,6 @@
 \- \[x] Phase 1: foundation
 
-\- \[ ] Phase 2: accounts
+\- \[x] Phase 2: accounts
 
 \- \[ ] Phase 3: boards and editor
 
