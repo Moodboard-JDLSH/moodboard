@@ -5,6 +5,7 @@ import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from "./constants";
 export default function Toolbar({
   board,
   canEdit,
+  presence = [],
   canUndo,
   canRedo,
   zoom,
@@ -76,6 +77,36 @@ export default function Toolbar({
         </div>
 
         <div className="d-flex flex-wrap align-items-center gap-2">
+          {presence.length > 0 && (
+            <div
+              className="d-flex flex-wrap align-items-center gap-1"
+              aria-label="Online collaborators"
+            >
+              {presence.map((member) => (
+                <span
+                  key={member.userId}
+                  className="badge text-bg-light border d-inline-flex align-items-center gap-1"
+                  title={`${member.name} (${member.role})`}
+                >
+                  <span
+                    style={{
+                      width: "8px",
+                      height: "8px",
+                      borderRadius: "50%",
+                      backgroundColor: member.color || "var(--accent)",
+                    }}
+                  />
+                  <span>{member.name}</span>
+                </span>
+              ))}
+            </div>
+          )}
+          <Link
+            to={`/team/${board._id}`}
+            className="btn btn-outline-dark btn-sm rounded-pill px-3"
+          >
+            Team
+          </Link>
           <span
             className={`small fw-semibold ${
               saveState === "error" ? "text-danger" : "text-body-secondary"
