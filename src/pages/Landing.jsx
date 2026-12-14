@@ -1,22 +1,64 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../shared/api";
 import DragTile from "../shared/DragTile";
 import Tile from "../shared/Tile";
+import { LANDING_IMAGES } from "./landingImages";
 
 const HERO_SAMPLES = [
-  ["Linen texture", "#d8c8b0"],
-  ["Terracotta", "#e09a7c"],
-  ["Slow mornings", "#ffffff"],
-  ["Rattan chair", "#e9d3a8"],
+  {
+    name: "Linen texture",
+    color: "#d8c8b0",
+    image: LANDING_IMAGES.heroLinenTexture,
+  },
+  {
+    name: "Terracotta",
+    color: "#e09a7c",
+    image: LANDING_IMAGES.heroTerracotta,
+  },
+  {
+    name: "Slow mornings",
+    color: "#ffffff",
+    image: LANDING_IMAGES.heroSlowMornings,
+  },
+  {
+    name: "Rattan chair",
+    color: "#e9d3a8",
+    image: LANDING_IMAGES.heroRattanChair,
+  },
 ];
 
 const DOORS = [
-  { name: "UI/UX", color: "#c9d6ff", note: "Design systems, type scales, grids" },
-  { name: "Fashion", color: "#ffcadb", note: "Silhouettes, capsules, fabric studies" },
-  { name: "Styling", color: "#e3d1ff", note: "Props, ceramics, tabletop sets" },
-  { name: "Interior", color: "#d5e3c4", note: "Materials, plaster, natural light" },
-  { name: "Vision board", color: "#ffe29a", note: "Rituals, goals, creative focus" },
+  {
+    name: "UI/UX",
+    color: "#c9d6ff",
+    note: "Design systems, type scales, grids",
+    image: LANDING_IMAGES.boardGridStudy,
+  },
+  {
+    name: "Fashion",
+    color: "#ffcadb",
+    note: "Silhouettes, capsules, fabric studies",
+    image: LANDING_IMAGES.boardOversizedCoat,
+  },
+  {
+    name: "Styling",
+    color: "#e3d1ff",
+    note: "Props, ceramics, tabletop sets",
+    image: LANDING_IMAGES.boardStonewarePitcher,
+  },
+  {
+    name: "Interior",
+    color: "#d5e3c4",
+    note: "Materials, plaster, natural light",
+    image: LANDING_IMAGES.boardRattanLounge,
+  },
+  {
+    name: "Vision board",
+    color: "#ffe29a",
+    note: "Rituals, goals, creative focus",
+    image: LANDING_IMAGES.doorVisionBoard,
+  },
 ];
 
 const STEPS = [
@@ -60,18 +102,86 @@ const THEME_PRESETS = [
 ];
 
 const DEMO_DEFAULT_ITEMS = [
-  { id: "demo-1", label: "Warm plaster", color: "#e09a7c" },
-  { id: "demo-2", label: "Editorial serif", color: "#ffffff" },
-  { id: "demo-3", label: "Coral accent", color: "#ff6b57" },
+  {
+    id: "demo-1",
+    label: "Warm plaster",
+    color: "#e09a7c",
+    image: LANDING_IMAGES.boardTerracottaPlaster,
+  },
+  { id: "demo-2", label: "Editorial serif", color: "#ffffff", kind: "serif" },
+  {
+    id: "demo-3",
+    label: "Coral accent",
+    color: "#ff6b57",
+    kind: "swatch",
+    hex: "#ff6b57",
+  },
 ];
+
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const input = document.createElement("textarea");
+  input.value = text;
+  input.setAttribute("readonly", "");
+  input.style.position = "fixed";
+  input.style.opacity = "0";
+  document.body.appendChild(input);
+  input.select();
+  document.execCommand("copy");
+  document.body.removeChild(input);
+}
+
+const COMMUNITY_IMAGE_BY_CATEGORY = {
+  uiux: LANDING_IMAGES.boardGridStudy,
+  fashion: LANDING_IMAGES.boardOatmealLinen,
+  styling: LANDING_IMAGES.boardStonewarePitcher,
+  interior: LANDING_IMAGES.boardRattanLounge,
+};
+
+function LandingTileImage({ image, lazy = false }) {
+  const [failed, setFailed] = useState(false);
+
+  if (!image?.src || failed) {
+    return null;
+  }
+
+  return (
+    <img
+      src={image.src}
+      alt={image.alt}
+      width={image.width}
+      height={image.height}
+      loading={lazy ? "lazy" : undefined}
+      decoding="async"
+      draggable={false}
+      onError={() => setFailed(true)}
+      className="w-100 rounded-2 mb-2"
+      style={{ height: "110px", objectFit: "cover" }}
+    />
+  );
+}
 
 export default function Landing() {
   const [selectedPresetIndex, setSelectedPresetIndex] = useState(0);
+  const [previewSurfaceWhite, setPreviewSurfaceWhite] = useState(false);
+  const [copiedHex, setCopiedHex] = useState(false);
   const [demoItems, setDemoItems] = useState(DEMO_DEFAULT_ITEMS);
   const [demoNote, setDemoNote] = useState("");
   const [communityBoards, setCommunityBoards] = useState([]);
   const [communityLoading, setCommunityLoading] = useState(true);
   const [communityError, setCommunityError] = useState("");
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -116,6 +226,21 @@ export default function Landing() {
     setDemoNote("");
   }
 
+  async function handleCopyAccentCode(hex) {
+    try {
+      await copyText(hex);
+    } catch {
+      return;
+    }
+    setCopiedHex(true);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = setTimeout(() => {
+      setCopiedHex(false);
+    }, 1500);
+  }
+
   const activePreset = THEME_PRESETS[selectedPresetIndex];
   const cssSnippet = `:root {\n  --theme-paper: ${activePreset.paper};\n  --theme-ink: ${activePreset.ink};\n  --theme-primary: ${activePreset.primary};\n  --theme-accent: ${activePreset.accent};\n}`;
 
@@ -139,9 +264,10 @@ export default function Landing() {
           </Link>
         </div>
         <div className="row row-cols-2 row-cols-md-4 g-3 mt-2">
-          {HERO_SAMPLES.map(([name, color]) => (
-            <DragTile key={name} color={color}>
-              <span className="fw-semibold">{name}</span>
+          {HERO_SAMPLES.map((sample) => (
+            <DragTile key={sample.name} color={sample.color}>
+              <LandingTileImage image={sample.image} />
+              <span className="fw-semibold d-block">{sample.name}</span>
             </DragTile>
           ))}
         </div>
@@ -167,6 +293,7 @@ export default function Landing() {
                 className="text-decoration-none text-reset d-block h-100"
               >
                 <Tile color={door.color}>
+                  <LandingTileImage image={door.image} lazy />
                   <div className="fw-semibold mb-1">{door.name}</div>
                   <p className="small text-body-secondary mb-0">{door.note}</p>
                 </Tile>
@@ -249,7 +376,64 @@ export default function Landing() {
                 <div className="row row-cols-2 row-cols-sm-3 g-3">
                   {demoItems.map((item) => (
                     <DragTile key={item.id} color={item.color}>
-                      <span className="small fw-semibold text-break">{item.label}</span>
+                      {item.kind === "serif" ? (
+                        <div
+                          className="rounded-2 mb-2 d-flex flex-column align-items-center justify-content-center border text-center"
+                          style={{
+                            height: "110px",
+                            background: "var(--paper)",
+                            color: "var(--ink)",
+                          }}
+                        >
+                          <span className="brand fs-1 lh-1 mb-1">Aa</span>
+                          <span className="small text-body-secondary">
+                            Playfair Display
+                          </span>
+                        </div>
+                      ) : item.kind === "swatch" ? (
+                        <div
+                          className="rounded-2 mb-2 p-2 d-flex flex-column align-items-center justify-content-center gap-2"
+                          style={{
+                            height: "110px",
+                            background: "var(--paper)",
+                            color: "var(--ink)",
+                            border: "1px solid rgb(23 20 18 / 0.14)",
+                          }}
+                        >
+                          <span
+                            className="rounded-pill"
+                            aria-hidden="true"
+                            style={{
+                              width: "48px",
+                              height: "24px",
+                              background: "var(--accent)",
+                              border: "1px solid rgb(23 20 18 / 0.2)",
+                            }}
+                          />
+                          <div className="d-flex align-items-center gap-2">
+                            <code
+                              className="small fw-semibold"
+                              style={{ color: "var(--ink)" }}
+                            >
+                              {item.hex}
+                            </code>
+                            <button
+                              type="button"
+                              className="btn btn-outline-dark btn-sm rounded-pill px-2 py-0"
+                              style={{ fontSize: "0.75rem" }}
+                              onPointerDown={(event) => event.stopPropagation()}
+                              onClick={() => handleCopyAccentCode(item.hex)}
+                            >
+                              {copiedHex ? "Copied" : "Copy"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <LandingTileImage image={item.image} lazy />
+                      )}
+                      <span className="small fw-semibold text-break d-block">
+                        {item.label}
+                      </span>
                     </DragTile>
                   ))}
                 </div>
@@ -311,7 +495,10 @@ export default function Landing() {
           <div className="col-12 col-lg-6">
             <div
               className="surface-card p-4 h-100 d-flex flex-column justify-content-center"
-              style={{ background: activePreset.paper, color: activePreset.ink }}
+              style={{
+                background: previewSurfaceWhite ? "#ffffff" : activePreset.paper,
+                color: activePreset.ink,
+              }}
             >
               <span
                 className="badge align-self-start mb-2"
@@ -325,22 +512,29 @@ export default function Landing() {
                 primary, and accent tokens.
               </p>
               <div className="d-flex flex-wrap gap-2">
-                <span
+                <button
+                  type="button"
                   className="btn btn-sm rounded-pill px-3 fw-semibold"
                   style={{ background: activePreset.accent, color: activePreset.ink }}
+                  onClick={() =>
+                    setSelectedPresetIndex((prev) => (prev + 1) % THEME_PRESETS.length)
+                  }
                 >
                   Accent button
-                </span>
-                <span
+                </button>
+                <button
+                  type="button"
                   className="btn btn-sm rounded-pill px-3"
                   style={{
-                    background: "#ffffff",
+                    background: previewSurfaceWhite ? activePreset.paper : "#ffffff",
                     color: activePreset.ink,
                     border: `1px solid ${activePreset.ink}`,
                   }}
+                  aria-pressed={previewSurfaceWhite}
+                  onClick={() => setPreviewSurfaceWhite((prev) => !prev)}
                 >
                   Surface card
-                </span>
+                </button>
               </div>
             </div>
           </div>
@@ -389,6 +583,10 @@ export default function Landing() {
               return (
                 <div className="col" key={board._id}>
                   <article className="surface-card p-3 h-100 d-flex flex-column">
+                    <LandingTileImage
+                      image={COMMUNITY_IMAGE_BY_CATEGORY[board.category]}
+                      lazy
+                    />
                     <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
                       <span className="badge text-bg-light border text-uppercase">
                         {board.category}
