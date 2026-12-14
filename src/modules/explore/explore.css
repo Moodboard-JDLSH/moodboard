@@ -1,0 +1,111 @@
+.explore-masonry {
+  column-count: 1;
+  column-gap: 1.25rem;
+}
+
+@media (min-width: 576px) {
+  .explore-masonry {
+    column-count: 2;
+  }
+}
+
+@media (min-width: 992px) {
+  .explore-masonry {
+    column-count: 3;
+  }
+}
+
+.explore-masonry-item {
+  break-inside: avoid;
+  margin-bottom: 1.25rem;
+  display: inline-block;
+  width: 100%;
+}
+
+.explore-card {
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.explore-card:hover {
+  transform: translateY(-2px);
+}
+
+.explore-card [role="button"]:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: calc(var(--radius) - 4px);
+}
+
+.explore-collage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.explore-collage-tile {
+  border-radius: calc(var(--radius) - 4px);
+  overflow: hidden;
+  border: 1px solid rgb(23 20 18 / 0.1);
+  background: var(--paper);
+}
+
+.explore-collage-tile-wide {
+  grid-column: 1 / -1;
+}
+
+.explore-tag-btn {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid rgb(23 20 18 / 0.14);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  padding: 0.2rem 0.65rem;
+  cursor: pointer;
+}
+
+.explore-tag-btn.active {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.explore-filter-pill {
+  background: #ffffff;
+  color: var(--ink);
+  border: 1px solid rgb(23 20 18 / 0.2);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 0.35rem 0.9rem;
+}
+
+.explore-filter-pill.active {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.explore-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(23 20 18 / 0.55);
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.explore-modal-dialog {
+  width: 100%;
+  max-width: 880px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #ffffff;
+  color: var(--ink);
+  border-radius: var(--radius);
+  border: 1px solid rgb(23 20 18 / 0.14);
+  box-shadow: 0 20px 50px rgb(23 20 18 / 0.24);
+}
