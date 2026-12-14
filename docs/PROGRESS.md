@@ -2,9 +2,9 @@
 
 \- \[x] Phase 2: accounts
 
-\- \[ ] Phase 3: boards and editor
+\- \[x] Phase 3: boards and editor
 
-\- \[ ] Phase 4: team features
+\- \[x] Phase 4: team features
 
 \- \[ ] Phase 5: explore
 
