@@ -6,7 +6,7 @@
 
 \- \[x] Phase 4: team features
 
-\- \[ ] Phase 5: explore
+\- \[x] Phase 5: explore
 
 \- \[ ] Phase 6: smart tools
 
