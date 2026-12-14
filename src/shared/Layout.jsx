@@ -20,12 +20,16 @@ export default function Layout() {
   const { user, loading, logout } = useAuth();
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [navError, setNavError] = useState("");
 
   async function handleLogout() {
     setLoggingOut(true);
+    setNavError("");
     try {
       await logout();
       navigate("/login");
+    } catch (err) {
+      setNavError(err.message || "Unable to log out right now");
     } finally {
       setLoggingOut(false);
     }
@@ -88,6 +92,11 @@ export default function Layout() {
         </Link>
       </nav>
       <main className="container py-4">
+        {navError && (
+          <div className="alert alert-danger py-2 mb-3" role="alert">
+            {navError}
+          </div>
+        )}
         <Outlet />
       </main>
       <footer className="text-center py-5">Built by our team of five</footer>
