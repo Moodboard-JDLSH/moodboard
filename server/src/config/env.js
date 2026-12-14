@@ -14,6 +14,12 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(16),
   JWT_EXPIRES_IN: z.string().min(1).default("7d"),
   OPENAI_API_KEY: z.string().optional().default(""),
+  GEMINI_API_KEY: z.string().optional().default(""),
+  GEMINI_MODEL: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || "gemini-3.5-flash-lite"),
 });
 
 const parsed = envSchema.safeParse(process.env);
