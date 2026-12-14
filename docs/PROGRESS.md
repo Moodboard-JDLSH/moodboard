@@ -10,5 +10,5 @@
 
 \- \[x] Phase 6: smart tools
 
-\- \[ ] Phase 7: landing page and polish
+\- \[x] Phase 7: landing page and polish
 
