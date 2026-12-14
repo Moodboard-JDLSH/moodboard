@@ -8,7 +8,7 @@
 
 \- \[x] Phase 5: explore
 
-\- \[ ] Phase 6: smart tools
+\- \[x] Phase 6: smart tools
 
 \- \[ ] Phase 7: landing page and polish
 
