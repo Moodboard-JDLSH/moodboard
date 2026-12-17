@@ -1,0 +1,173 @@
+.editor-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.editor-left-panel {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid rgb(23 20 18 / 0.12);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.12);
+  overflow: hidden;
+}
+
+.editor-tool-rail {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  background: var(--paper);
+  border-bottom: 1px solid rgb(23 20 18 / 0.1);
+}
+
+.editor-tool-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 54px;
+  min-height: 48px;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex: 1 1 0;
+}
+
+.editor-tool-btn:hover {
+  background: rgb(23 20 18 / 0.06);
+}
+
+.editor-tool-btn.is-active {
+  background: #ffffff;
+  border-color: rgb(23 20 18 / 0.2);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+}
+
+.editor-tool-drawer {
+  padding: 0.875rem;
+  background: #ffffff;
+}
+
+.editor-canvas-col {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.editor-right-col {
+  width: 100%;
+}
+
+.editor-draggable-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid rgb(23 20 18 / 0.16);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  cursor: grab;
+  transition:
+    transform 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.editor-draggable-card:hover {
+  border-color: var(--ink);
+  transform: translateY(-1px);
+}
+
+.editor-draggable-card:active {
+  cursor: grabbing;
+}
+
+.editor-touch-btn {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.editor-font-preset-btn {
+  min-width: 44px;
+  min-height: 38px;
+}
+
+.editor-font-slider {
+  min-height: 34px;
+  cursor: pointer;
+}
+
+.editor-font-slider::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  background: var(--accent);
+  border: 2px solid var(--ink);
+}
+
+.editor-font-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  background: var(--accent);
+  border: 2px solid var(--ink);
+}
+
+.editor-color-preset {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  padding: 0;
+}
+
+@media (min-width: 992px) {
+  .editor-workspace {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .editor-left-panel {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-self: stretch;
+  }
+
+  .editor-tool-rail {
+    flex-direction: column;
+    justify-content: flex-start;
+    width: 72px;
+    border-bottom: 0;
+    border-right: 1px solid rgb(23 20 18 / 0.1);
+  }
+
+  .editor-tool-btn {
+    flex: 0 0 auto;
+    width: 100%;
+    min-height: 58px;
+  }
+
+  .editor-tool-drawer {
+    width: 236px;
+    overflow-y: auto;
+    max-height: 68vh;
+  }
+
+  .editor-right-col {
+    width: 300px;
+    flex-shrink: 0;
+  }
+}

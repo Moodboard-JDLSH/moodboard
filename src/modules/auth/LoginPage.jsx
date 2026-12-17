@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../shared/AuthContext";
+import { formatAuthError } from "./authErrors";
+import PasswordInput from "./PasswordInput";
 import { validateLoginForm } from "./validation";
 
 export default function LoginPage() {
@@ -44,7 +46,7 @@ export default function LoginPage() {
       await login({ email: email.trim(), password });
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setServerError(err.message || "Unable to log in");
+      setServerError(formatAuthError(err, "login"));
     } finally {
       setSubmitting(false);
     }
@@ -108,25 +110,23 @@ export default function LoginPage() {
               <label htmlFor="login-password" className="form-label fw-semibold">
                 Password
               </label>
-              <input
+              <PasswordInput
                 id="login-password"
-                type="password"
-                className={`form-control${fieldErrors.password ? " is-invalid" : ""}`}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
                   clearError("password");
                 }}
                 autoComplete="current-password"
-                aria-invalid={Boolean(fieldErrors.password)}
-                aria-describedby={
-                  fieldErrors.password ? "login-password-error" : undefined
-                }
+                error={fieldErrors.password}
+                describedBy={fieldErrors.password ? "login-password-error" : undefined}
                 disabled={submitting}
+                showLabel="Show password"
+                hideLabel="Hide password"
                 required
               />
               {fieldErrors.password && (
-                <div id="login-password-error" className="invalid-feedback">
+                <div id="login-password-error" className="invalid-feedback d-block">
                   {fieldErrors.password}
                 </div>
               )}

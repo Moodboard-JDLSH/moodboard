@@ -31,6 +31,7 @@ function serializeBoard(board, userId) {
   const json = typeof board.toJSON === "function" ? board.toJSON() : { ...board };
   return {
     ...json,
+    backgroundColor: json.backgroundColor || "#f7f3ec",
     myRole: getBoardRole(board, userId),
   };
 }
@@ -97,7 +98,18 @@ function sanitizeItems(items) {
     height: Number.isFinite(item.height) ? Math.max(20, Math.min(4000, item.height)) : 160,
     rotation: Number.isFinite(item.rotation) ? item.rotation : 0,
     z: Number.isFinite(item.z) ? item.z : index + 1,
+    ...(Number.isFinite(item.fontSize)
+      ? { fontSize: Math.max(8, Math.min(200, Math.round(item.fontSize))) }
+      : {}),
   }));
+}
+
+function sanitizeBackgroundColor(rawColor) {
+  const trimmed = typeof rawColor === "string" ? rawColor.trim() : "";
+  if (!HEX_COLOR_RE.test(trimmed)) {
+    throw new AppError(400, "Background colour must be a valid hex colour");
+  }
+  return trimmed.toLowerCase();
 }
 
 function sanitizeTags(tags) {
@@ -152,6 +164,10 @@ export async function createBoardForUser(userId, payload) {
     category: payload.category,
     ownerId: userId,
     visibility: payload.visibility || "private",
+    backgroundColor:
+      payload.backgroundColor !== undefined
+        ? sanitizeBackgroundColor(payload.backgroundColor)
+        : "#f7f3ec",
     members: [{ userId, role: "owner" }],
     tags: sanitizeTags(payload.tags),
     items: sanitizeItems(payload.items),
@@ -189,6 +205,10 @@ export async function updateBoardForUser(boardId, userId, payload) {
 
   if (payload.category !== undefined) {
     board.category = payload.category;
+  }
+
+  if (payload.backgroundColor !== undefined) {
+    board.backgroundColor = sanitizeBackgroundColor(payload.backgroundColor);
   }
 
   if (payload.tags !== undefined) {

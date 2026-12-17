@@ -1,4 +1,6 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+export const ALLOWED_AVATAR_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
 export function validateLoginForm({ email, password }) {
   const errors = {};
@@ -53,10 +55,22 @@ export function validateSignupForm({ name, email, password, confirmPassword }) {
   return errors;
 }
 
-export function validateProfileForm({ name, avatarUrl, initialAvatarUrl = "" }) {
+export function validateAvatarFile(file) {
+  if (!file) {
+    return "";
+  }
+  if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
+    return "Profile picture must be a PNG, JPG, or WebP image";
+  }
+  if (file.size > MAX_AVATAR_BYTES) {
+    return "Profile picture must be 2 MB or smaller";
+  }
+  return "";
+}
+
+export function validateProfileForm({ name, avatarFile = null }) {
   const errors = {};
   const trimmedName = name.trim();
-  const trimmedAvatar = avatarUrl.trim();
 
   if (!trimmedName) {
     errors.name = "Name is required";
@@ -64,19 +78,25 @@ export function validateProfileForm({ name, avatarUrl, initialAvatarUrl = "" }) 
     errors.name = "Name must be between 2 and 80 characters";
   }
 
-  if (trimmedAvatar && trimmedAvatar !== initialAvatarUrl) {
-    if (trimmedAvatar.length > 2000) {
-      errors.avatarUrl = "Avatar URL must be 2000 characters or fewer";
-    } else {
-      try {
-        const parsed = new URL(trimmedAvatar);
-        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-          errors.avatarUrl = "Avatar URL must start with http:// or https://";
-        }
-      } catch {
-        errors.avatarUrl = "Enter a valid http:// or https:// image URL";
-      }
-    }
+  const avatarError = validateAvatarFile(avatarFile);
+  if (avatarError) {
+    errors.avatar = avatarError;
+  }
+
+  return errors;
+}
+
+export function validateDeleteAccountForm({ password, confirmation }) {
+  const errors = {};
+
+  if (!password) {
+    errors.password = "Password is required";
+  } else if (password.length > 128) {
+    errors.password = "Password is too long";
+  }
+
+  if (confirmation.trim() !== "DELETE") {
+    errors.confirmation = "Type DELETE to confirm";
   }
 
   return errors;

@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { Group, Image as KonvaImage, Rect, Text } from "react-konva";
-import { THEME_COLORS } from "./constants";
+import {
+  DEFAULT_NOTE_FONT_SIZE,
+  DEFAULT_TEXT_FONT_SIZE,
+  THEME_COLORS,
+} from "./constants";
 
 function useKonvaImage(src) {
   const [state, setState] = useState({ image: null, failed: false });
@@ -48,6 +52,7 @@ function getHostname(rawUrl) {
 export default function CanvasItem({
   item,
   isSelected,
+  isExporting = false,
   canEdit,
   onSelect,
   onChange,
@@ -56,6 +61,9 @@ export default function CanvasItem({
   const { image, failed } = useKonvaImage(item.type === "image" ? item.src : "");
   const width = Math.max(60, item.width || 220);
   const height = Math.max(50, item.height || 160);
+  const showSelected = isSelected && !isExporting;
+  const noteFontSize = item.fontSize || DEFAULT_NOTE_FONT_SIZE;
+  const textFontSize = item.fontSize || DEFAULT_TEXT_FONT_SIZE;
 
   function handleDragEnd(event) {
     onChange(item.id, {
@@ -110,8 +118,8 @@ export default function CanvasItem({
             height={height}
             fill={THEME_COLORS.white}
             cornerRadius={12}
-            stroke={isSelected ? THEME_COLORS.accent : "rgba(23, 20, 18, 0.14)"}
-            strokeWidth={isSelected ? 2 : 1}
+            stroke={showSelected ? THEME_COLORS.accent : "rgba(23, 20, 18, 0.14)"}
+            strokeWidth={showSelected ? 2 : 1}
             shadowColor="rgba(0, 0, 0, 0.14)"
             shadowBlur={14}
             shadowOffsetY={6}
@@ -160,8 +168,8 @@ export default function CanvasItem({
             height={height}
             fill={THEME_COLORS.white}
             cornerRadius={12}
-            stroke={isSelected ? THEME_COLORS.accent : "rgba(23, 20, 18, 0.14)"}
-            strokeWidth={isSelected ? 2 : 1}
+            stroke={showSelected ? THEME_COLORS.accent : "rgba(23, 20, 18, 0.14)"}
+            strokeWidth={showSelected ? 2 : 1}
             shadowColor="rgba(0, 0, 0, 0.14)"
             shadowBlur={14}
             shadowOffsetY={6}
@@ -209,8 +217,8 @@ export default function CanvasItem({
             height={height}
             fill={item.src || "#ffe29a"}
             cornerRadius={12}
-            stroke={isSelected ? THEME_COLORS.accent : "rgba(23, 20, 18, 0.16)"}
-            strokeWidth={isSelected ? 2 : 1}
+            stroke={showSelected ? THEME_COLORS.accent : "rgba(23, 20, 18, 0.16)"}
+            strokeWidth={showSelected ? 2 : 1}
             shadowColor="rgba(0, 0, 0, 0.14)"
             shadowBlur={14}
             shadowOffsetY={6}
@@ -230,9 +238,9 @@ export default function CanvasItem({
             y={30}
             width={width - 28}
             height={Math.max(20, height - 44)}
-            text={item.text || "Double-click or edit in inspector"}
+            text={item.text || "Double-click or edit in settings"}
             fontFamily="Inter, sans-serif"
-            fontSize={14}
+            fontSize={noteFontSize}
             lineHeight={1.4}
             fill={THEME_COLORS.ink}
             ellipsis
@@ -247,8 +255,8 @@ export default function CanvasItem({
             height={height}
             fill={THEME_COLORS.white}
             cornerRadius={12}
-            stroke={isSelected ? THEME_COLORS.accent : "rgba(23, 20, 18, 0.16)"}
-            strokeWidth={isSelected ? 2 : 1}
+            stroke={showSelected ? THEME_COLORS.accent : "rgba(23, 20, 18, 0.16)"}
+            strokeWidth={showSelected ? 2 : 1}
             shadowColor="rgba(0, 0, 0, 0.14)"
             shadowBlur={14}
             shadowOffsetY={6}
@@ -312,15 +320,17 @@ export default function CanvasItem({
 
       {item.type === "text" && (
         <>
-          <Rect
-            width={width}
-            height={height}
-            fill="rgba(255, 255, 255, 0.55)"
-            cornerRadius={12}
-            stroke={isSelected ? THEME_COLORS.accent : "rgba(23, 20, 18, 0.1)"}
-            strokeWidth={isSelected ? 2 : 1}
-            dash={isSelected ? undefined : [4, 4]}
-          />
+          {!isExporting && (
+            <Rect
+              width={width}
+              height={height}
+              fill="rgba(255, 255, 255, 0.55)"
+              cornerRadius={12}
+              stroke={showSelected ? THEME_COLORS.accent : "rgba(23, 20, 18, 0.14)"}
+              strokeWidth={showSelected ? 2 : 1}
+              dash={showSelected ? undefined : [4, 4]}
+            />
+          )}
           <Text
             x={14}
             y={14}
@@ -328,7 +338,7 @@ export default function CanvasItem({
             height={Math.max(20, height - 28)}
             text={item.text || "Type heading or caption"}
             fontFamily="Playfair Display, Georgia, serif"
-            fontSize={20}
+            fontSize={textFontSize}
             lineHeight={1.3}
             fill={THEME_COLORS.ink}
             ellipsis

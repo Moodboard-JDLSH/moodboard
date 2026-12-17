@@ -8,12 +8,21 @@ import {
 } from "react";
 import { Circle, Group, Layer, Rect, Stage, Text, Transformer } from "react-konva";
 import CanvasItem from "./CanvasItem";
-import { MAX_ZOOM, MIN_ZOOM, THEME_COLORS } from "./constants";
+import { DEFAULT_BOARD_BACKGROUND, MAX_ZOOM, MIN_ZOOM, THEME_COLORS } from "./constants";
+
+function waitAnimationFrames() {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(resolve);
+    });
+  });
+}
 
 const BoardCanvas = forwardRef(function BoardCanvas(
   {
     items,
     selectedId,
+    backgroundColor = DEFAULT_BOARD_BACKGROUND,
     canEdit,
     zoom,
     cursors = [],
@@ -24,6 +33,7 @@ const BoardCanvas = forwardRef(function BoardCanvas(
     onUndo,
     onRedo,
     onDropImageFile,
+    onDropToolItem,
     onCursorMove,
   },
   ref,
@@ -33,10 +43,13 @@ const BoardCanvas = forwardRef(function BoardCanvas(
   const transformerRef = useRef(null);
   const cursorLayerRef = useRef(null);
   const nodeMapRef = useRef(new Map());
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
 
   const [stageSize, setStageSize] = useState({ width: 820, height: 560 });
   const [stagePos, setStagePos] = useState({ x: 0, y: 0 });
   const [dragOver, setDragOver] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   const sortedItems = useMemo(
     () => [...items].sort((a, b) => (a.z || 0) - (b.z || 0)),
@@ -71,7 +84,7 @@ const BoardCanvas = forwardRef(function BoardCanvas(
       return;
     }
 
-    if (canEdit && selectedId) {
+    if (canEdit && selectedId && !isExporting) {
       const selectedNode = nodeMapRef.current.get(selectedId);
       if (selectedNode) {
         transformer.nodes([selectedNode]);
@@ -82,7 +95,7 @@ const BoardCanvas = forwardRef(function BoardCanvas(
 
     transformer.nodes([]);
     transformer.getLayer()?.batchDraw();
-  }, [canEdit, selectedId, sortedItems]);
+  }, [canEdit, isExporting, selectedId, sortedItems]);
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -134,28 +147,33 @@ const BoardCanvas = forwardRef(function BoardCanvas(
         onZoomChange(1);
         setStagePos({ x: 0, y: 0 });
       },
-      exportPng(filename) {
+      async exportPng(filename) {
         const stage = stageRef.current;
         if (!stage) {
           return { ok: false, error: "Canvas is not ready yet." };
         }
 
+        const previousSelectedId = selectedIdRef.current;
         const transformer = transformerRef.current;
         const cursorLayer = cursorLayerRef.current;
-        const previousNodes = transformer ? transformer.nodes() : [];
         const previousScale = { x: stage.scaleX(), y: stage.scaleY() };
         const previousPos = stage.position();
 
         try {
+          setIsExporting(true);
+          onSelect(null);
           if (transformer) {
             transformer.nodes([]);
           }
           if (cursorLayer) {
             cursorLayer.visible(false);
           }
+
+          await waitAnimationFrames();
+
           stage.scale({ x: 1, y: 1 });
           stage.position({ x: 0, y: 0 });
-          stage.batchDraw();
+          stage.draw();
 
           let exportBounds = {
             x: 0,
@@ -221,14 +239,15 @@ const BoardCanvas = forwardRef(function BoardCanvas(
           }
           stage.scale(previousScale);
           stage.position(previousPos);
-          if (transformer && previousNodes.length > 0) {
-            transformer.nodes(previousNodes);
+          setIsExporting(false);
+          if (previousSelectedId) {
+            onSelect(previousSelectedId);
           }
           stage.batchDraw();
         }
       },
     }),
-    [items, onZoomChange, stageSize.height, stageSize.width],
+    [items, onSelect, onZoomChange, stageSize.height, stageSize.width],
   );
 
   function registerNode(id, node) {
@@ -278,15 +297,40 @@ const BoardCanvas = forwardRef(function BoardCanvas(
     }
   }
 
+  function getCanvasDropPoint(event) {
+    const container = containerRef.current;
+    if (!container) {
+      return { x: 60, y: 60 };
+    }
+    const rect = container.getBoundingClientRect();
+    return {
+      x: Math.round((event.clientX - rect.left - stagePos.x) / zoom),
+      y: Math.round((event.clientY - rect.top - stagePos.y) / zoom),
+    };
+  }
+
   function handleDrop(event) {
     event.preventDefault();
     setDragOver(false);
     if (!canEdit) {
       return;
     }
+
+    const dropPoint = getCanvasDropPoint(event);
+    const rawTool = event.dataTransfer?.getData("application/x-moodboard-tool");
+    if (rawTool && onDropToolItem) {
+      try {
+        const parsed = JSON.parse(rawTool);
+        onDropToolItem(parsed, dropPoint);
+        return;
+      } catch {
+        return;
+      }
+    }
+
     const file = event.dataTransfer?.files?.[0];
     if (file) {
-      onDropImageFile(file);
+      onDropImageFile(file, dropPoint);
     }
   }
 
@@ -297,17 +341,24 @@ const BoardCanvas = forwardRef(function BoardCanvas(
       style={{
         height: "68vh",
         minHeight: "440px",
-        background: THEME_COLORS.paper,
+        background: backgroundColor,
         borderColor: dragOver ? THEME_COLORS.accent : undefined,
         borderWidth: dragOver ? "2px" : undefined,
       }}
       onDragOver={(event) => {
         if (canEdit) {
           event.preventDefault();
+          if (event.dataTransfer) {
+            event.dataTransfer.dropEffect = "copy";
+          }
           setDragOver(true);
         }
       }}
-      onDragLeave={() => setDragOver(false)}
+      onDragLeave={(event) => {
+        if (!containerRef.current?.contains(event.relatedTarget)) {
+          setDragOver(false);
+        }
+      }}
       onDrop={handleDrop}
       aria-label="Moodboard canvas"
     >
@@ -351,20 +402,21 @@ const BoardCanvas = forwardRef(function BoardCanvas(
             y={-6000}
             width={12000}
             height={12000}
-            fill={THEME_COLORS.paper}
+            fill={backgroundColor}
           />
           {sortedItems.map((item) => (
             <CanvasItem
               key={item.id}
               item={item}
               isSelected={item.id === selectedId}
+              isExporting={isExporting}
               canEdit={canEdit}
               onSelect={onSelect}
               onChange={onChangeItem}
               registerNode={registerNode}
             />
           ))}
-          {canEdit && (
+          {canEdit && !isExporting && (
             <Transformer
               ref={transformerRef}
               rotateEnabled
@@ -414,13 +466,17 @@ const BoardCanvas = forwardRef(function BoardCanvas(
 
       {items.length === 0 && (
         <div
-          className="position-absolute top-50 start-50 translate-middle text-center px-3"
-          style={{ pointerEvents: "none", maxWidth: "360px" }}
+          className="position-absolute top-50 start-50 translate-middle text-center p-3 surface-card"
+          style={{
+            pointerEvents: "none",
+            maxWidth: "360px",
+            background: "rgba(255, 255, 255, 0.92)",
+          }}
         >
           <p className="fw-semibold mb-1">Your canvas is empty</p>
           <p className="small text-body-secondary mb-0">
             {canEdit
-              ? "Add notes, swatches, text, links, or drop an image file here."
+              ? "Add elements from the left panel, drag an image file here, or press Ctrl+V."
               : "This board does not have any items yet."}
           </p>
         </div>
