@@ -12,6 +12,48 @@ h2,
 .brand {
   font-family: "Playfair Display", serif;
 }
+.brand-link {
+  cursor: pointer;
+  display: inline-block;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.brand-link:hover {
+  background-color: rgb(23 20 18 / 0.08);
+  text-decoration: underline !important;
+  text-decoration-color: var(--accent) !important;
+  text-underline-offset: 4px;
+}
+.brand-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  background-color: rgb(255 107 87 / 0.2);
+}
+.nav-menu-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 24px;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 500;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.nav-menu-link:hover {
+  background-color: rgb(23 20 18 / 0.08);
+  color: var(--ink);
+}
+.nav-menu-link.active {
+  background-color: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
 .btn-accent {
   --bs-btn-bg: var(--accent);
   --bs-btn-color: var(--ink);

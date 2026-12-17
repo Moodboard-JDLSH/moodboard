@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../shared/AuthContext";
+import { formatAuthError } from "./authErrors";
+import PasswordInput from "./PasswordInput";
 import { validateSignupForm } from "./validation";
 
 export default function SignupPage() {
@@ -50,7 +52,7 @@ export default function SignupPage() {
       });
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setServerError(err.message || "Unable to create account");
+      setServerError(formatAuthError(err, "signup"));
     } finally {
       setSubmitting(false);
     }
@@ -134,28 +136,28 @@ export default function SignupPage() {
               <label htmlFor="signup-password" className="form-label fw-semibold">
                 Password
               </label>
-              <input
+              <PasswordInput
                 id="signup-password"
-                type="password"
-                className={`form-control${fieldErrors.password ? " is-invalid" : ""}`}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
                   clearError("password");
                 }}
                 autoComplete="new-password"
-                aria-invalid={Boolean(fieldErrors.password)}
-                aria-describedby={
+                error={fieldErrors.password}
+                describedBy={
                   fieldErrors.password ? "signup-password-error" : "signup-password-help"
                 }
                 disabled={submitting}
+                showLabel="Show password"
+                hideLabel="Hide password"
                 required
               />
               <div id="signup-password-help" className="form-text">
                 Use at least 8 characters.
               </div>
               {fieldErrors.password && (
-                <div id="signup-password-error" className="invalid-feedback">
+                <div id="signup-password-error" className="invalid-feedback d-block">
                   {fieldErrors.password}
                 </div>
               )}
@@ -165,25 +167,25 @@ export default function SignupPage() {
               <label htmlFor="signup-confirm-password" className="form-label fw-semibold">
                 Confirm password
               </label>
-              <input
+              <PasswordInput
                 id="signup-confirm-password"
-                type="password"
-                className={`form-control${fieldErrors.confirmPassword ? " is-invalid" : ""}`}
                 value={confirmPassword}
                 onChange={(e) => {
                   setConfirmPassword(e.target.value);
                   clearError("confirmPassword");
                 }}
                 autoComplete="new-password"
-                aria-invalid={Boolean(fieldErrors.confirmPassword)}
-                aria-describedby={
+                error={fieldErrors.confirmPassword}
+                describedBy={
                   fieldErrors.confirmPassword ? "signup-confirm-error" : undefined
                 }
                 disabled={submitting}
+                showLabel="Show confirm password"
+                hideLabel="Hide confirm password"
                 required
               />
               {fieldErrors.confirmPassword && (
-                <div id="signup-confirm-error" className="invalid-feedback">
+                <div id="signup-confirm-error" className="invalid-feedback d-block">
                   {fieldErrors.confirmPassword}
                 </div>
               )}

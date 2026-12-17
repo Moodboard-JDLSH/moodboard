@@ -44,6 +44,7 @@ const boardItemSchema = z
     height: z.number().finite().min(20).max(4000),
     rotation: z.number().finite().min(-360).max(360),
     z: z.number().finite().min(0).max(10000),
+    fontSize: z.number().finite().min(8).max(200).optional(),
   })
   .strict();
 

@@ -22,6 +22,10 @@ const boardParamsSchema = z
 
 const categorySchema = z.enum(["uiux", "fashion", "styling", "interior", "vision"]);
 const visibilitySchema = z.enum(["private", "public"]);
+const backgroundColorSchema = z
+  .string()
+  .trim()
+  .regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "Background colour must be a valid hex colour");
 
 const boardItemSchema = z
   .object({
@@ -35,6 +39,7 @@ const boardItemSchema = z
     height: z.number().finite().min(20).max(4000),
     rotation: z.number().finite().min(-360).max(360),
     z: z.number().finite().min(0).max(10000),
+    fontSize: z.number().finite().min(8).max(200).optional(),
   })
   .strict();
 
@@ -43,6 +48,7 @@ const createBoardSchema = z
     title: z.string().trim().min(1).max(120),
     category: categorySchema,
     visibility: visibilitySchema.optional(),
+    backgroundColor: backgroundColorSchema.optional(),
     tags: z.array(z.string().trim().max(40)).max(15).optional(),
     items: z.array(boardItemSchema).max(200).optional(),
   })
@@ -53,6 +59,7 @@ const updateBoardSchema = z
     title: z.string().trim().min(1).max(120).optional(),
     category: categorySchema.optional(),
     visibility: visibilitySchema.optional(),
+    backgroundColor: backgroundColorSchema.optional(),
     tags: z.array(z.string().trim().max(40)).max(15).optional(),
     items: z.array(boardItemSchema).max(200).optional(),
   })
@@ -62,6 +69,7 @@ const updateBoardSchema = z
       data.title !== undefined ||
       data.category !== undefined ||
       data.visibility !== undefined ||
+      data.backgroundColor !== undefined ||
       data.tags !== undefined ||
       data.items !== undefined,
     "At least one field must be provided",

@@ -5,11 +5,15 @@ import BoardCanvas from "./BoardCanvas";
 import BoardListPage from "./BoardListPage";
 import {
   ALLOWED_IMAGE_TYPES,
+  DEFAULT_BOARD_BACKGROUND,
+  DEFAULT_NOTE_FONT_SIZE,
+  DEFAULT_TEXT_FONT_SIZE,
   MAX_IMAGE_BYTES,
   NOTE_COLORS,
   SWATCH_PRESETS,
 } from "./constants";
 import { fetchLinkPreview, getBoard, updateBoard, uploadBoardImage } from "./editorApi";
+import LeftToolPanel from "./LeftToolPanel";
 import SidebarPanels from "./SidebarPanels";
 import Toolbar from "./Toolbar";
 
@@ -74,6 +78,7 @@ function BoardEditorWorkspace({ boardId }) {
   const [saveError, setSaveError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const items = history.present;
   const canEdit = board?.myRole === "owner" || board?.myRole === "editor";
@@ -166,6 +171,7 @@ function BoardEditorWorkspace({ boardId }) {
         const payload = {
           title: currentBoard.title,
           category: currentBoard.category,
+          backgroundColor: currentBoard.backgroundColor || DEFAULT_BOARD_BACKGROUND,
           tags: currentBoard.tags || [],
           items: currentItems,
         };
@@ -320,87 +326,169 @@ function BoardEditorWorkspace({ boardId }) {
     [canEdit, commitItems],
   );
 
-  function addItem(item) {
-    setActionError("");
-    const offset = (items.length % 6) * 26;
-    const created = {
-      x: 60 + offset,
-      y: 60 + offset,
-      rotation: 0,
-      z: getNextZ(items),
-      ...item,
-    };
-    commitItems((prev) => [...prev, created]);
-    setSelectedId(created.id);
-  }
+  const addItem = useCallback(
+    (item, position = null) => {
+      setActionError("");
+      const offset = (items.length % 6) * 26;
+      const created = {
+        x: position ? position.x : 60 + offset,
+        y: position ? position.y : 60 + offset,
+        rotation: 0,
+        z: getNextZ(items),
+        ...item,
+      };
+      commitItems((prev) => [...prev, created]);
+      setSelectedId(created.id);
+    },
+    [commitItems, items],
+  );
 
-  function handleAddNote() {
-    const color = NOTE_COLORS[items.length % NOTE_COLORS.length];
-    addItem({
-      id: createItemId("note"),
-      type: "note",
-      src: color,
-      text: "New idea or studio note",
-      width: 220,
-      height: 160,
-    });
-  }
+  const handleAddNote = useCallback(
+    (overrides = {}, position = null) => {
+      const color = NOTE_COLORS[items.length % NOTE_COLORS.length];
+      addItem(
+        {
+          id: createItemId("note"),
+          type: "note",
+          src: overrides.src || color,
+          text: overrides.text || "New idea or studio note",
+          fontSize: overrides.fontSize || DEFAULT_NOTE_FONT_SIZE,
+          width: overrides.width || 220,
+          height: overrides.height || 160,
+        },
+        position,
+      );
+    },
+    [addItem, items.length],
+  );
 
-  function handleAddText() {
-    addItem({
-      id: createItemId("text"),
-      type: "text",
-      src: "",
-      text: "Editorial heading",
-      width: 260,
-      height: 110,
-    });
-  }
+  const handleAddText = useCallback(
+    (overrides = {}, position = null) => {
+      addItem(
+        {
+          id: createItemId("text"),
+          type: "text",
+          src: "",
+          text: overrides.text || "Editorial heading",
+          fontSize: overrides.fontSize || DEFAULT_TEXT_FONT_SIZE,
+          width: overrides.width || 260,
+          height: overrides.height || 110,
+        },
+        position,
+      );
+    },
+    [addItem],
+  );
 
-  function handleAddSwatch() {
-    const preset = SWATCH_PRESETS[items.length % SWATCH_PRESETS.length];
-    addItem({
-      id: createItemId("swatch"),
-      type: "swatch",
-      src: preset.hex,
-      text: preset.label,
-      width: 160,
-      height: 170,
-    });
-  }
+  const handleAddSwatch = useCallback(
+    (overrides = {}, position = null) => {
+      const preset = SWATCH_PRESETS[items.length % SWATCH_PRESETS.length];
+      addItem(
+        {
+          id: createItemId("swatch"),
+          type: "swatch",
+          src: overrides.src || preset.hex,
+          text: overrides.text || preset.label,
+          width: overrides.width || 160,
+          height: overrides.height || 170,
+        },
+        position,
+      );
+    },
+    [addItem, items.length],
+  );
 
-  async function handleUploadFile(file) {
+  const handleUploadFile = useCallback(
+    async (file, position = null) => {
+      if (!canEdit || !board) {
+        return;
+      }
+      setActionError("");
+
+      if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+        setActionError("Please upload a PNG, JPEG, WebP, or GIF image.");
+        return;
+      }
+
+      if (file.size > MAX_IMAGE_BYTES) {
+        setActionError("Image must be 5 MB or smaller.");
+        return;
+      }
+
+      setUploading(true);
+      try {
+        const uploaded = await uploadBoardImage(file, board._id);
+        const dims = await loadNaturalImageSize(uploaded.url);
+        const cleanLabel = (file.name || "Pasted image")
+          .replace(/\.[^.]+$/, "")
+          .slice(0, 80);
+        addItem(
+          {
+            id: createItemId("image"),
+            type: "image",
+            src: uploaded.url,
+            text: cleanLabel || "Image",
+            width: dims.width,
+            height: dims.height,
+          },
+          position,
+        );
+      } catch (err) {
+        setActionError(err.message || "Unable to upload image");
+      } finally {
+        setUploading(false);
+      }
+    },
+    [addItem, board, canEdit],
+  );
+
+  useEffect(() => {
     if (!canEdit) {
-      return;
-    }
-    setActionError("");
-
-    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-      setActionError("Please upload a PNG, JPEG, WebP, or GIF image.");
-      return;
+      return undefined;
     }
 
-    if (file.size > MAX_IMAGE_BYTES) {
-      setActionError("Image must be 5 MB or smaller.");
-      return;
+    function handlePaste(event) {
+      const tag = event.target?.tagName?.toLowerCase();
+      if (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        event.target?.isContentEditable
+      ) {
+        return;
+      }
+
+      const clipboardItems = Array.from(event.clipboardData?.items || []);
+      const fileItem = clipboardItems.find(
+        (entry) => entry.kind === "file" && entry.type.startsWith("image/"),
+      );
+      const pastedFile = fileItem?.getAsFile() || event.clipboardData?.files?.[0] || null;
+      if (!pastedFile) {
+        return;
+      }
+
+      event.preventDefault();
+      handleUploadFile(pastedFile);
     }
 
-    setUploading(true);
-    try {
-      const uploaded = await uploadBoardImage(file, board._id);
-      const dims = await loadNaturalImageSize(uploaded.url);
-      addItem({
-        id: createItemId("image"),
-        type: "image",
-        src: uploaded.url,
-        text: file.name.replace(/\.[^.]+$/, "").slice(0, 80),
-        width: dims.width,
-        height: dims.height,
-      });
-    } catch (err) {
-      setActionError(err.message || "Unable to upload image");
-    } finally {
-      setUploading(false);
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+  }, [canEdit, handleUploadFile]);
+
+  function handleDropToolItem(payload, position) {
+    if (!canEdit || !payload?.type) {
+      return;
+    }
+    if (payload.type === "note") {
+      handleAddNote(payload, position);
+      return;
+    }
+    if (payload.type === "text") {
+      handleAddText(payload, position);
+      return;
+    }
+    if (payload.type === "swatch") {
+      handleAddSwatch(payload, position);
     }
   }
 
@@ -444,7 +532,7 @@ function BoardEditorWorkspace({ boardId }) {
     setBoard((prev) => (prev ? { ...prev, ...metaPatch } : prev));
   }
 
-  function handleExportPng() {
+  async function handleExportPng() {
     setActionError("");
     if (!canvasRef.current) {
       return;
@@ -454,9 +542,14 @@ function BoardEditorWorkspace({ boardId }) {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "") || "moodboard";
-    const result = canvasRef.current.exportPng(`${slug}.png`);
-    if (!result.ok && result.error) {
-      setActionError(result.error);
+    setExporting(true);
+    try {
+      const result = await canvasRef.current.exportPng(`${slug}.png`);
+      if (!result.ok && result.error) {
+        setActionError(result.error);
+      }
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -505,13 +598,7 @@ function BoardEditorWorkspace({ boardId }) {
         zoom={zoom}
         saveState={saveState}
         saveError={saveError}
-        uploading={uploading}
-        previewLoading={previewLoading}
-        onAddNote={handleAddNote}
-        onAddText={handleAddText}
-        onAddSwatch={handleAddSwatch}
-        onUploadFile={handleUploadFile}
-        onAddLink={handleAddLink}
+        exporting={exporting}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onZoomChange={setZoom}
@@ -535,12 +622,24 @@ function BoardEditorWorkspace({ boardId }) {
         </div>
       )}
 
-      <div className="row g-3 align-items-stretch">
-        <div className="col-12 col-lg-8 col-xl-9">
+      <div className="editor-workspace">
+        <LeftToolPanel
+          canEdit={canEdit}
+          uploading={uploading}
+          previewLoading={previewLoading}
+          onAddNote={handleAddNote}
+          onAddText={handleAddText}
+          onAddSwatch={handleAddSwatch}
+          onUploadFile={handleUploadFile}
+          onAddLink={handleAddLink}
+        />
+
+        <div className="editor-canvas-col">
           <BoardCanvas
             ref={canvasRef}
             items={items}
             selectedId={selectedId}
+            backgroundColor={board.backgroundColor || DEFAULT_BOARD_BACKGROUND}
             canEdit={canEdit}
             zoom={zoom}
             cursors={cursors}
@@ -551,10 +650,12 @@ function BoardEditorWorkspace({ boardId }) {
             onUndo={handleUndo}
             onRedo={handleRedo}
             onDropImageFile={handleUploadFile}
+            onDropToolItem={handleDropToolItem}
             onCursorMove={emitCursor}
           />
         </div>
-        <div className="col-12 col-lg-4 col-xl-3">
+
+        <div className="editor-right-col">
           <SidebarPanels
             board={board}
             items={items}

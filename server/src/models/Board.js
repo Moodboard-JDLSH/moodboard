@@ -16,6 +16,7 @@ const boardItemSchema = new mongoose.Schema(
     height: { type: Number, default: 160 },
     rotation: { type: Number, default: 0 },
     z: { type: Number, default: 0 },
+    fontSize: { type: Number, min: 8, max: 200 },
   },
   { _id: false },
 );
@@ -59,6 +60,13 @@ const boardSchema = new mongoose.Schema(
       type: String,
       enum: ["private", "public"],
       default: "private",
+    },
+    backgroundColor: {
+      type: String,
+      default: "#f7f3ec",
+      trim: true,
+      lowercase: true,
+      maxlength: 20,
     },
     members: {
       type: [boardMemberSchema],

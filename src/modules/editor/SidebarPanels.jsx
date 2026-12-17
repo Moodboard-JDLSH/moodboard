@@ -1,5 +1,16 @@
 import { useEffect, useState } from "react";
-import { BOARD_CATEGORIES, NOTE_COLORS, SWATCH_PRESETS } from "./constants";
+import {
+  BOARD_BG_PRESETS,
+  BOARD_CATEGORIES,
+  DEFAULT_BOARD_BACKGROUND,
+  DEFAULT_NOTE_FONT_SIZE,
+  DEFAULT_TEXT_FONT_SIZE,
+  FONT_SIZE_MAX,
+  FONT_SIZE_MIN,
+  FONT_SIZE_PRESETS,
+  NOTE_COLORS,
+  SWATCH_PRESETS,
+} from "./constants";
 
 const HEX_COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
@@ -22,6 +33,10 @@ function describeItem(item) {
   return "Text block";
 }
 
+function getDefaultFontSize(item) {
+  return item?.type === "note" ? DEFAULT_NOTE_FONT_SIZE : DEFAULT_TEXT_FONT_SIZE;
+}
+
 export default function SidebarPanels({
   board,
   items,
@@ -39,22 +54,47 @@ export default function SidebarPanels({
   const [metaCategory, setMetaCategory] = useState(board.category || "uiux");
   const [metaVisibility, setMetaVisibility] = useState(board.visibility || "private");
   const [metaTags, setMetaTags] = useState((board.tags || []).join(", "));
+  const [bgHex, setBgHex] = useState(board.backgroundColor || DEFAULT_BOARD_BACKGROUND);
   const [swatchHex, setSwatchHex] = useState("#ff6b57");
+  const [fontSizeDraft, setFontSizeDraft] = useState("20");
 
   useEffect(() => {
     setMetaTitle(board.title || "");
     setMetaCategory(board.category || "uiux");
     setMetaVisibility(board.visibility || "private");
     setMetaTags((board.tags || []).join(", "));
-  }, [board.category, board.tags, board.title, board.visibility]);
+    setBgHex(board.backgroundColor || DEFAULT_BOARD_BACKGROUND);
+  }, [board.backgroundColor, board.category, board.tags, board.title, board.visibility]);
 
   useEffect(() => {
     if (selectedItem?.type === "swatch") {
       setSwatchHex(selectedItem.src || "#ff6b57");
     }
+    if (selectedItem && (selectedItem.type === "text" || selectedItem.type === "note")) {
+      const size = selectedItem.fontSize ?? getDefaultFontSize(selectedItem);
+      setFontSizeDraft(String(size));
+    }
   }, [selectedItem]);
 
   const layersTopToBottom = [...items].sort((a, b) => (b.z || 0) - (a.z || 0));
+
+  function applyFontSize(rawValue) {
+    if (!selectedItem || !canEdit) {
+      return;
+    }
+    const clamped = Math.max(8, Math.min(200, Math.round(rawValue)));
+    setFontSizeDraft(String(clamped));
+    onUpdateItem(selectedItem.id, { fontSize: clamped });
+  }
+
+  function applyBackgroundColor(hex) {
+    if (!canEdit) {
+      return;
+    }
+    const normalized = hex.toLowerCase();
+    setBgHex(normalized);
+    onUpdateBoardMeta({ backgroundColor: normalized });
+  }
 
   function handleMetaSubmit(event) {
     event.preventDefault();
@@ -76,10 +116,18 @@ export default function SidebarPanels({
     });
   }
 
+  const currentFontSize = selectedItem
+    ? (selectedItem.fontSize ?? getDefaultFontSize(selectedItem))
+    : DEFAULT_TEXT_FONT_SIZE;
+
+  const pickerBgHex = HEX_COLOR_RE.test(bgHex)
+    ? bgHex
+    : board.backgroundColor || DEFAULT_BOARD_BACKGROUND;
+
   return (
     <aside
       className="surface-card p-3 h-100 d-flex flex-column"
-      aria-label="Editor panels"
+      aria-label="Item and board settings"
     >
       <div className="btn-group w-100 mb-3" role="tablist" aria-label="Editor sidebar">
         <button
@@ -91,7 +139,7 @@ export default function SidebarPanels({
           }`}
           onClick={() => setActiveTab("inspector")}
         >
-          Inspector
+          Settings
         </button>
         <button
           type="button"
@@ -118,9 +166,105 @@ export default function SidebarPanels({
                 className="btn btn-link btn-sm link-dark p-0"
                 onClick={() => onSelectItem(null)}
               >
-                Deselect
+                Board settings
               </button>
             </div>
+
+            {(selectedItem.type === "text" || selectedItem.type === "note") && (
+              <div className="p-2 rounded border bg-light">
+                <span className="form-label fw-semibold small d-block mb-2">
+                  Font size
+                </span>
+                <div className="d-flex align-items-center gap-2 mb-2">
+                  <button
+                    type="button"
+                    className="btn btn-outline-dark editor-touch-btn"
+                    aria-label="Decrease font size"
+                    onClick={() => applyFontSize(currentFontSize - 2)}
+                    disabled={!canEdit || currentFontSize <= 8}
+                  >
+                    -
+                  </button>
+                  <div className="input-group flex-grow-1">
+                    <label htmlFor="inspector-font-size" className="visually-hidden">
+                      Font size in pixels
+                    </label>
+                    <input
+                      id="inspector-font-size"
+                      type="number"
+                      min={8}
+                      max={200}
+                      className="form-control text-center fw-semibold"
+                      style={{ minHeight: "44px" }}
+                      value={fontSizeDraft}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setFontSizeDraft(raw);
+                        const parsed = Number(raw);
+                        if (Number.isFinite(parsed) && parsed >= 8 && parsed <= 200) {
+                          onUpdateItem(selectedItem.id, {
+                            fontSize: Math.round(parsed),
+                          });
+                        }
+                      }}
+                      onBlur={() =>
+                        applyFontSize(Number(fontSizeDraft) || currentFontSize)
+                      }
+                      disabled={!canEdit}
+                    />
+                    <span className="input-group-text">px</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-outline-dark editor-touch-btn"
+                    aria-label="Increase font size"
+                    onClick={() => applyFontSize(currentFontSize + 2)}
+                    disabled={!canEdit || currentFontSize >= 200}
+                  >
+                    +
+                  </button>
+                </div>
+
+                <label htmlFor="inspector-font-slider" className="visually-hidden">
+                  Font size slider
+                </label>
+                <input
+                  id="inspector-font-slider"
+                  type="range"
+                  min={FONT_SIZE_MIN}
+                  max={FONT_SIZE_MAX}
+                  step={1}
+                  className="form-range editor-font-slider mb-2"
+                  value={Math.min(
+                    FONT_SIZE_MAX,
+                    Math.max(FONT_SIZE_MIN, currentFontSize),
+                  )}
+                  onChange={(e) => applyFontSize(Number(e.target.value))}
+                  disabled={!canEdit}
+                />
+
+                <div
+                  className="d-flex flex-wrap gap-1"
+                  role="group"
+                  aria-label="Font size presets"
+                >
+                  {FONT_SIZE_PRESETS.map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      className={`btn btn-sm editor-font-preset-btn ${
+                        currentFontSize === size ? "btn-dark" : "btn-outline-dark"
+                      }`}
+                      aria-pressed={currentFontSize === size}
+                      onClick={() => applyFontSize(size)}
+                      disabled={!canEdit}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {selectedItem.type === "swatch" && (
               <div>
@@ -387,7 +531,65 @@ export default function SidebarPanels({
           </div>
         ) : (
           <div className="d-grid gap-3">
-            <form onSubmit={handleMetaSubmit} className="d-grid gap-2">
+            <div>
+              <h2 className="h5 mb-2">Board background</h2>
+              <div className="d-flex align-items-center gap-2 mb-2">
+                <label htmlFor="board-bg-color" className="visually-hidden">
+                  Board background colour picker
+                </label>
+                <input
+                  id="board-bg-color"
+                  type="color"
+                  className="form-control form-control-color"
+                  value={pickerBgHex}
+                  onChange={(e) => applyBackgroundColor(e.target.value)}
+                  disabled={!canEdit}
+                />
+                <input
+                  type="text"
+                  className="form-control form-control-sm"
+                  aria-label="Board background hex colour"
+                  value={bgHex}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setBgHex(next);
+                    if (HEX_COLOR_RE.test(next.trim())) {
+                      applyBackgroundColor(next.trim());
+                    }
+                  }}
+                  disabled={!canEdit}
+                />
+              </div>
+              <div
+                className="d-flex flex-wrap gap-2"
+                role="group"
+                aria-label="Background colour presets"
+              >
+                {BOARD_BG_PRESETS.map((preset) => {
+                  const isActive = pickerBgHex.toLowerCase() === preset.hex.toLowerCase();
+                  return (
+                    <button
+                      key={preset.hex}
+                      type="button"
+                      title={preset.label}
+                      aria-label={`Set background ${preset.label}`}
+                      aria-pressed={isActive}
+                      className="btn editor-color-preset"
+                      style={{
+                        backgroundColor: preset.hex,
+                        border: isActive
+                          ? "2px solid var(--accent)"
+                          : "1px solid rgb(23 20 18 / 0.25)",
+                      }}
+                      onClick={() => applyBackgroundColor(preset.hex)}
+                      disabled={!canEdit}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            <form onSubmit={handleMetaSubmit} className="d-grid gap-2 pt-3 border-top">
               <h2 className="h5 mb-1">Board details</h2>
               <div>
                 <label
@@ -471,9 +673,9 @@ export default function SidebarPanels({
             <div className="pt-3 border-top small text-body-secondary">
               <p className="fw-semibold text-dark mb-1">Canvas tips</p>
               <ul className="ps-3 mb-0">
-                <li>Click an item to drag, resize, or rotate.</li>
-                <li>Drag empty paper to pan; scroll to zoom.</li>
-                <li>Drop PNG, JPEG, WebP, or GIF files directly onto the canvas.</li>
+                <li>Click an item to edit its settings, resize, or rotate.</li>
+                <li>Click or drag elements from the left panel onto the board.</li>
+                <li>Press Ctrl+V to paste a clipboard image or drop a file here.</li>
                 <li>Press Ctrl+Z / Ctrl+Y for undo and redo.</li>
               </ul>
             </div>
@@ -481,7 +683,7 @@ export default function SidebarPanels({
         )
       ) : layersTopToBottom.length === 0 ? (
         <p className="small text-body-secondary mb-0">
-          No layers yet. Add an item from the toolbar.
+          No layers yet. Add an item from the left panel.
         </p>
       ) : (
         <ul

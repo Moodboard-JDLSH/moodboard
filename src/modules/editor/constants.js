@@ -17,6 +17,20 @@ export const THEME_COLORS = {
   white: "#ffffff",
 };
 
+export const DEFAULT_BOARD_BACKGROUND = "#f7f3ec";
+
+export const BOARD_BG_PRESETS = [
+  { hex: "#f7f3ec", label: "Warm Paper" },
+  { hex: "#ffffff", label: "Pure White" },
+  { hex: "#ede4d5", label: "Warm Sand" },
+  { hex: "#d8c8b0", label: "Oatmeal Linen" },
+  { hex: "#e6ece1", label: "Soft Sage" },
+  { hex: "#e8edf7", label: "Mist Blue" },
+  { hex: "#f7e4e0", label: "Blush Clay" },
+  { hex: "#24201d", label: "Charcoal Studio" },
+  { hex: "#171412", label: "Deep Ink" },
+];
+
 export const SWATCH_PRESETS = [
   { hex: "#ff6b57", label: "Coral Accent" },
   { hex: "#171412", label: "Deep Ink" },
@@ -31,6 +45,39 @@ export const SWATCH_PRESETS = [
 ];
 
 export const NOTE_COLORS = ["#ffe29a", "#f7f3ec", "#ffcadb", "#d5e3c4", "#c9d6ff"];
+
+export const FONT_SIZE_MIN = 10;
+export const FONT_SIZE_MAX = 96;
+export const FONT_SIZE_PRESETS = [12, 16, 20, 28, 36, 48];
+export const DEFAULT_TEXT_FONT_SIZE = 20;
+export const DEFAULT_NOTE_FONT_SIZE = 14;
+
+export const TEXT_PRESETS = [
+  {
+    id: "heading",
+    label: "Add a heading",
+    sample: "Editorial heading",
+    fontSize: 32,
+    width: 280,
+    height: 110,
+  },
+  {
+    id: "subheading",
+    label: "Add a subheading",
+    sample: "Section subheading",
+    fontSize: 22,
+    width: 250,
+    height: 95,
+  },
+  {
+    id: "body",
+    label: "Add body text",
+    sample: "Short caption or studio note",
+    fontSize: 16,
+    width: 240,
+    height: 100,
+  },
+];
 
 export const ALLOWED_IMAGE_TYPES = new Set([
   "image/png",
