@@ -1,12 +1,34 @@
-import { useEffect, useState } from "react";
-import { Group, Image as KonvaImage, Rect, Text } from "react-konva";
+import { useEffect, useRef, useState } from "react";
+import { Group, Image as KonvaImage, Rect, Shape, Text } from "react-konva";
 import {
+  DEFAULT_EMOJI_FONT_SIZE,
   DEFAULT_NOTE_FONT_SIZE,
   DEFAULT_TEXT_FONT_SIZE,
   THEME_COLORS,
 } from "./constants";
+import { isStickerItem } from "./stickers";
 
-function useKonvaImage(src) {
+function isGifSource(src) {
+  if (!src) {
+    return false;
+  }
+  const lower = src.toLowerCase();
+  if (lower.startsWith("data:image/gif")) {
+    return true;
+  }
+  return /\.gif($|[?#])/.test(lower);
+}
+
+function getNaturalSize(source) {
+  if (!source) {
+    return { width: 0, height: 0 };
+  }
+  const width = source.naturalWidth || source.videoWidth || source.width || 0;
+  const height = source.naturalHeight || source.videoHeight || source.height || 0;
+  return { width, height };
+}
+
+function useKonvaImage(src, imageNodeRef) {
   const [state, setState] = useState({ image: null, failed: false });
 
   useEffect(() => {
@@ -16,6 +38,12 @@ function useKonvaImage(src) {
     }
 
     let cancelled = false;
+    let decoder = null;
+    let frameTimer = null;
+    let rafId = null;
+    let animCanvas = null;
+    const abortController = new AbortController();
+
     const img = new window.Image();
     if (src.startsWith("http://") || src.startsWith("https://")) {
       img.crossOrigin = "anonymous";
@@ -23,7 +51,7 @@ function useKonvaImage(src) {
 
     img.onload = () => {
       if (!cancelled) {
-        setState({ image: img, failed: false });
+        setState((prev) => (prev.image ? prev : { image: img, failed: false }));
       }
     };
     img.onerror = () => {
@@ -33,10 +61,130 @@ function useKonvaImage(src) {
     };
     img.src = src;
 
+    async function startGifPlayback() {
+      if (
+        !isGifSource(src) ||
+        typeof window.ImageDecoder !== "function" ||
+        typeof document === "undefined"
+      ) {
+        return;
+      }
+
+      try {
+        const supported = await window.ImageDecoder.isTypeSupported("image/gif");
+        if (!supported || cancelled) {
+          return;
+        }
+
+        const response = await fetch(src, { signal: abortController.signal });
+        if (!response.ok || !response.body || cancelled) {
+          return;
+        }
+
+        decoder = new window.ImageDecoder({
+          data: response.body,
+          type: "image/gif",
+        });
+        await decoder.tracks.ready;
+        const track = decoder.tracks.selectedTrack;
+        if (!track || track.frameCount <= 1 || cancelled) {
+          decoder.close();
+          decoder = null;
+          return;
+        }
+
+        animCanvas = document.createElement("canvas");
+        const ctx = animCanvas.getContext("2d");
+        if (!ctx) {
+          decoder.close();
+          decoder = null;
+          return;
+        }
+
+        let frameIndex = 0;
+
+        const renderNextFrame = async () => {
+          if (cancelled || !decoder) {
+            return;
+          }
+          try {
+            const result = await decoder.decode({ frameIndex });
+            if (cancelled) {
+              result.image.close();
+              return;
+            }
+            const frame = result.image;
+            const fw = frame.displayWidth || frame.codedWidth || 1;
+            const fh = frame.displayHeight || frame.codedHeight || 1;
+            if (animCanvas.width !== fw || animCanvas.height !== fh) {
+              animCanvas.width = fw;
+              animCanvas.height = fh;
+            }
+            ctx.clearRect(0, 0, fw, fh);
+            ctx.drawImage(frame, 0, 0, fw, fh);
+            const delayMs = Math.max(20, Math.round((frame.duration || 100000) / 1000));
+            frame.close();
+
+            if (frameIndex === 0) {
+              setState({ image: animCanvas, failed: false });
+            } else {
+              imageNodeRef.current?.getLayer()?.batchDraw();
+            }
+
+            const totalFrames = decoder.tracks.selectedTrack?.frameCount || 1;
+            frameIndex = (frameIndex + 1) % totalFrames;
+
+            frameTimer = setTimeout(() => {
+              if (!cancelled) {
+                rafId = requestAnimationFrame(renderNextFrame);
+              }
+            }, delayMs);
+          } catch {
+            if (!cancelled && decoder) {
+              try {
+                decoder.close();
+              } catch {
+                decoder = null;
+              }
+              decoder = null;
+            }
+          }
+        };
+
+        renderNextFrame();
+      } catch {
+        if (decoder) {
+          try {
+            decoder.close();
+          } catch {
+            decoder = null;
+          }
+          decoder = null;
+        }
+      }
+    }
+
+    startGifPlayback();
+
     return () => {
       cancelled = true;
+      abortController.abort();
+      if (frameTimer) {
+        clearTimeout(frameTimer);
+      }
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+      }
+      if (decoder) {
+        try {
+          decoder.close();
+        } catch {
+          decoder = null;
+        }
+      }
+      animCanvas = null;
     };
-  }, [src]);
+  }, [imageNodeRef, src]);
 
   return state;
 }
@@ -49,6 +197,76 @@ function getHostname(rawUrl) {
   }
 }
 
+function drawRoundedRectPath(ctx, w, h, radius) {
+  const r = Math.min(radius, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(r, 0);
+  ctx.lineTo(w - r, 0);
+  ctx.quadraticCurveTo(w, 0, w, r);
+  ctx.lineTo(w, h - r);
+  ctx.quadraticCurveTo(w, h, w - r, h);
+  ctx.lineTo(r, h);
+  ctx.quadraticCurveTo(0, h, 0, h - r);
+  ctx.lineTo(0, r);
+  ctx.quadraticCurveTo(0, 0, r, 0);
+  ctx.closePath();
+}
+
+function drawHeartPath(ctx, w, h) {
+  ctx.beginPath();
+  ctx.moveTo(0.5 * w, 0.92 * h);
+  ctx.bezierCurveTo(0.08 * w, 0.68 * h, 0.02 * w, 0.36 * h, 0.16 * w, 0.2 * h);
+  ctx.bezierCurveTo(0.28 * w, 0.06 * h, 0.45 * w, 0.12 * h, 0.5 * w, 0.27 * h);
+  ctx.bezierCurveTo(0.55 * w, 0.12 * h, 0.72 * w, 0.06 * h, 0.84 * w, 0.2 * h);
+  ctx.bezierCurveTo(0.98 * w, 0.36 * h, 0.92 * w, 0.68 * h, 0.5 * w, 0.92 * h);
+  ctx.closePath();
+}
+
+function drawStarPath(ctx, w, h) {
+  const cx = w / 2;
+  const cy = h / 2;
+  const outerRx = w * 0.48;
+  const outerRy = h * 0.48;
+  const innerRx = w * 0.21;
+  const innerRy = h * 0.21;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rx = i % 2 === 0 ? outerRx : innerRx;
+    const ry = i % 2 === 0 ? outerRy : innerRy;
+    const px = cx + Math.cos(angle) * rx;
+    const py = cy + Math.sin(angle) * ry;
+    if (i === 0) {
+      ctx.moveTo(px, py);
+    } else {
+      ctx.lineTo(px, py);
+    }
+  }
+  ctx.closePath();
+}
+
+function traceFramePath(ctx, frame, w, h) {
+  if (frame === "circle") {
+    ctx.beginPath();
+    ctx.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+    ctx.closePath();
+    return;
+  }
+  if (frame === "rounded") {
+    drawRoundedRectPath(ctx, w, h, Math.min(28, Math.min(w, h) * 0.2));
+    return;
+  }
+  if (frame === "heart") {
+    drawHeartPath(ctx, w, h);
+    return;
+  }
+  if (frame === "star") {
+    drawStarPath(ctx, w, h);
+    return;
+  }
+  drawRoundedRectPath(ctx, w, h, 8);
+}
+
 export default function CanvasItem({
   item,
   isSelected,
@@ -58,12 +276,37 @@ export default function CanvasItem({
   onChange,
   registerNode,
 }) {
-  const { image, failed } = useKonvaImage(item.type === "image" ? item.src : "");
+  const imageNodeRef = useRef(null);
+  const { image, failed } = useKonvaImage(
+    item.type === "image" ? item.src : "",
+    imageNodeRef,
+  );
   const width = Math.max(60, item.width || 220);
   const height = Math.max(50, item.height || 160);
   const showSelected = isSelected && !isExporting;
   const noteFontSize = item.fontSize || DEFAULT_NOTE_FONT_SIZE;
   const textFontSize = item.fontSize || DEFAULT_TEXT_FONT_SIZE;
+  const emojiFontSize = item.fontSize || DEFAULT_EMOJI_FONT_SIZE;
+
+  const isSticker = isStickerItem(item);
+  const frame = isSticker ? "none" : item.frame || "none";
+  const hasShapeFrame = item.type === "image" && !isSticker && frame !== "none";
+  const imageBoxX = hasShapeFrame || isSticker ? 0 : 8;
+  const imageBoxY = hasShapeFrame || isSticker ? 0 : 8;
+  const imageBoxW = hasShapeFrame || isSticker ? width : Math.max(20, width - 16);
+  const imageBoxH =
+    hasShapeFrame || isSticker ? height : Math.max(20, height - (item.text ? 36 : 16));
+
+  const natural = getNaturalSize(image);
+  const cropRect =
+    image && item.crop && natural.width > 0 && natural.height > 0
+      ? {
+          x: Math.round((item.crop.x || 0) * natural.width),
+          y: Math.round((item.crop.y || 0) * natural.height),
+          width: Math.max(1, Math.round((item.crop.width || 1) * natural.width)),
+          height: Math.max(1, Math.round((item.crop.height || 1) * natural.height)),
+        }
+      : undefined;
 
   function handleDragEnd(event) {
     onChange(item.id, {
@@ -113,26 +356,45 @@ export default function CanvasItem({
     >
       {item.type === "image" && (
         <>
-          <Rect
-            width={width}
-            height={height}
-            fill={THEME_COLORS.white}
-            cornerRadius={12}
-            stroke={showSelected ? THEME_COLORS.accent : "rgba(23, 20, 18, 0.14)"}
-            strokeWidth={showSelected ? 2 : 1}
-            shadowColor="rgba(0, 0, 0, 0.14)"
-            shadowBlur={14}
-            shadowOffsetY={6}
-          />
-          {image ? (
-            <KonvaImage
-              image={image}
-              x={8}
-              y={8}
-              width={Math.max(20, width - 16)}
-              height={Math.max(20, height - (item.text ? 36 : 16))}
-              cornerRadius={8}
+          {!hasShapeFrame && !isSticker && (
+            <Rect
+              width={width}
+              height={height}
+              fill={THEME_COLORS.white}
+              cornerRadius={12}
+              stroke={showSelected ? THEME_COLORS.accent : "rgba(23, 20, 18, 0.14)"}
+              strokeWidth={showSelected ? 2 : 1}
+              shadowColor="rgba(0, 0, 0, 0.14)"
+              shadowBlur={14}
+              shadowOffsetY={6}
             />
+          )}
+
+          {image ? (
+            <Group
+              x={imageBoxX}
+              y={imageBoxY}
+              clipFunc={
+                hasShapeFrame
+                  ? (ctx) => traceFramePath(ctx, frame, imageBoxW, imageBoxH)
+                  : undefined
+              }
+            >
+              <KonvaImage
+                ref={imageNodeRef}
+                image={image}
+                x={0}
+                y={0}
+                width={imageBoxW}
+                height={imageBoxH}
+                crop={cropRect}
+                scaleX={item.flipX ? -1 : 1}
+                scaleY={item.flipY ? -1 : 1}
+                offsetX={item.flipX ? imageBoxW : 0}
+                offsetY={item.flipY ? imageBoxH : 0}
+                cornerRadius={hasShapeFrame || isSticker ? 0 : 8}
+              />
+            </Group>
           ) : (
             <Text
               x={16}
@@ -145,7 +407,31 @@ export default function CanvasItem({
               fill={THEME_COLORS.ink}
             />
           )}
-          {item.text && (
+
+          {isSticker && (
+            <Rect
+              width={width}
+              height={height}
+              fill="rgba(0, 0, 0, 0)"
+              stroke={showSelected ? THEME_COLORS.accent : undefined}
+              strokeWidth={showSelected ? 2 : 0}
+              strokeEnabled={showSelected}
+            />
+          )}
+
+          {hasShapeFrame && (
+            <Shape
+              listening={false}
+              sceneFunc={(ctx, shape) => {
+                traceFramePath(ctx, frame, imageBoxW, imageBoxH);
+                ctx.fillStrokeShape(shape);
+              }}
+              stroke={showSelected ? THEME_COLORS.accent : "rgba(23, 20, 18, 0.22)"}
+              strokeWidth={showSelected ? 3 : 1.5}
+            />
+          )}
+
+          {!hasShapeFrame && !isSticker && item.text && (
             <Text
               x={10}
               y={height - 24}
@@ -342,6 +628,32 @@ export default function CanvasItem({
             lineHeight={1.3}
             fill={THEME_COLORS.ink}
             ellipsis
+          />
+        </>
+      )}
+
+      {item.type === "emoji" && (
+        <>
+          {showSelected && (
+            <Rect
+              width={width}
+              height={height}
+              fill="rgba(255, 255, 255, 0.35)"
+              cornerRadius={12}
+              stroke={THEME_COLORS.accent}
+              strokeWidth={2}
+            />
+          )}
+          <Text
+            x={0}
+            y={0}
+            width={width}
+            height={height}
+            align="center"
+            verticalAlign="middle"
+            text={item.text || "✨"}
+            fontFamily="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif"
+            fontSize={emojiFontSize}
           />
         </>
       )}

@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Circle, Group, Layer, Rect, Stage, Text, Transformer } from "react-konva";
 import CanvasItem from "./CanvasItem";
+import ImageCropOverlay from "./ImageCropOverlay";
 import { DEFAULT_BOARD_BACKGROUND, MAX_ZOOM, MIN_ZOOM, THEME_COLORS } from "./constants";
 
 function waitAnimationFrames() {
@@ -35,6 +36,9 @@ const BoardCanvas = forwardRef(function BoardCanvas(
     onDropImageFile,
     onDropToolItem,
     onCursorMove,
+    croppingItem = null,
+    onApplyCrop,
+    onCancelCrop,
   },
   ref,
 ) {
@@ -480,6 +484,15 @@ const BoardCanvas = forwardRef(function BoardCanvas(
               : "This board does not have any items yet."}
           </p>
         </div>
+      )}
+
+      {croppingItem && (
+        <ImageCropOverlay
+          key={croppingItem.id}
+          item={croppingItem}
+          onApply={(crop) => onApplyCrop?.(croppingItem.id, crop)}
+          onCancel={() => onCancelCrop?.()}
+        />
       )}
     </div>
   );

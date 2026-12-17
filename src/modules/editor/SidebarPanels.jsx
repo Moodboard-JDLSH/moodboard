@@ -3,14 +3,17 @@ import {
   BOARD_BG_PRESETS,
   BOARD_CATEGORIES,
   DEFAULT_BOARD_BACKGROUND,
+  DEFAULT_EMOJI_FONT_SIZE,
   DEFAULT_NOTE_FONT_SIZE,
   DEFAULT_TEXT_FONT_SIZE,
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
   FONT_SIZE_PRESETS,
+  IMAGE_FRAMES,
   NOTE_COLORS,
   SWATCH_PRESETS,
 } from "./constants";
+import { isStickerItem } from "./stickers";
 
 const HEX_COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
@@ -30,10 +33,16 @@ function describeItem(item) {
   if (item.type === "note") {
     return "Sticky note";
   }
+  if (item.type === "emoji") {
+    return "Emoji";
+  }
   return "Text block";
 }
 
 function getDefaultFontSize(item) {
+  if (item?.type === "emoji") {
+    return DEFAULT_EMOJI_FONT_SIZE;
+  }
   return item?.type === "note" ? DEFAULT_NOTE_FONT_SIZE : DEFAULT_TEXT_FONT_SIZE;
 }
 
@@ -48,6 +57,7 @@ export default function SidebarPanels({
   onDuplicateItem,
   onReorderLayer,
   onUpdateBoardMeta,
+  onStartCrop,
 }) {
   const [activeTab, setActiveTab] = useState("inspector");
   const [metaTitle, setMetaTitle] = useState(board.title || "");
@@ -70,7 +80,12 @@ export default function SidebarPanels({
     if (selectedItem?.type === "swatch") {
       setSwatchHex(selectedItem.src || "#ff6b57");
     }
-    if (selectedItem && (selectedItem.type === "text" || selectedItem.type === "note")) {
+    if (
+      selectedItem &&
+      (selectedItem.type === "text" ||
+        selectedItem.type === "note" ||
+        selectedItem.type === "emoji")
+    ) {
       const size = selectedItem.fontSize ?? getDefaultFontSize(selectedItem);
       setFontSizeDraft(String(size));
     }
@@ -116,6 +131,8 @@ export default function SidebarPanels({
     });
   }
 
+  const isSelectedSticker = isStickerItem(selectedItem);
+
   const currentFontSize = selectedItem
     ? (selectedItem.fontSize ?? getDefaultFontSize(selectedItem))
     : DEFAULT_TEXT_FONT_SIZE;
@@ -159,7 +176,7 @@ export default function SidebarPanels({
           <div className="d-grid gap-3">
             <div className="d-flex align-items-center justify-content-between">
               <span className="badge text-bg-light border text-uppercase">
-                {selectedItem.type}
+                {isSelectedSticker ? "sticker" : selectedItem.type}
               </span>
               <button
                 type="button"
@@ -170,7 +187,9 @@ export default function SidebarPanels({
               </button>
             </div>
 
-            {(selectedItem.type === "text" || selectedItem.type === "note") && (
+            {(selectedItem.type === "text" ||
+              selectedItem.type === "note" ||
+              selectedItem.type === "emoji") && (
               <div className="p-2 rounded border bg-light">
                 <span className="form-label fw-semibold small d-block mb-2">
                   Font size
@@ -263,6 +282,130 @@ export default function SidebarPanels({
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {selectedItem.type === "image" && (
+              <div className="p-2 rounded border bg-light d-grid gap-2">
+                <span className="form-label fw-semibold small mb-0">
+                  {isSelectedSticker ? "Sticker editing" : "Image editing"}
+                </span>
+
+                {!isSelectedSticker && (
+                  <div className="d-flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-accent btn-sm flex-grow-1"
+                      onClick={() => onStartCrop?.(selectedItem)}
+                      disabled={!canEdit}
+                    >
+                      Crop
+                    </button>
+                    {selectedItem.crop && (
+                      <button
+                        type="button"
+                        className="btn btn-outline-dark btn-sm rounded-pill"
+                        onClick={() => onUpdateItem(selectedItem.id, { crop: null })}
+                        disabled={!canEdit}
+                      >
+                        Reset crop
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div className="d-flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={`btn btn-sm flex-grow-1 ${
+                      selectedItem.flipX ? "btn-dark" : "btn-outline-dark"
+                    }`}
+                    aria-pressed={Boolean(selectedItem.flipX)}
+                    onClick={() =>
+                      onUpdateItem(selectedItem.id, { flipX: !selectedItem.flipX })
+                    }
+                    disabled={!canEdit}
+                  >
+                    Flip H
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm flex-grow-1 ${
+                      selectedItem.flipY ? "btn-dark" : "btn-outline-dark"
+                    }`}
+                    aria-pressed={Boolean(selectedItem.flipY)}
+                    onClick={() =>
+                      onUpdateItem(selectedItem.id, { flipY: !selectedItem.flipY })
+                    }
+                    disabled={!canEdit}
+                  >
+                    Flip V
+                  </button>
+                </div>
+
+                <div className="d-flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-outline-dark btn-sm flex-grow-1"
+                    onClick={() =>
+                      onUpdateItem(selectedItem.id, {
+                        rotation:
+                          ((((selectedItem.rotation || 0) - 90) % 360) + 360) % 360,
+                      })
+                    }
+                    disabled={!canEdit}
+                  >
+                    Rotate -90°
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-dark btn-sm flex-grow-1"
+                    onClick={() =>
+                      onUpdateItem(selectedItem.id, {
+                        rotation: ((selectedItem.rotation || 0) + 90) % 360,
+                      })
+                    }
+                    disabled={!canEdit}
+                  >
+                    Rotate +90°
+                  </button>
+                </div>
+
+                {!isSelectedSticker && (
+                  <div>
+                    <span className="form-label fw-semibold small d-block mb-1">
+                      Shape frame
+                    </span>
+                    <div
+                      className="d-flex flex-wrap gap-1"
+                      role="group"
+                      aria-label="Image shape frame"
+                    >
+                      {IMAGE_FRAMES.map((frameOption) => {
+                        const activeFrame =
+                          (selectedItem.frame || "none") === frameOption.value;
+                        return (
+                          <button
+                            key={frameOption.value}
+                            type="button"
+                            className={`btn btn-sm ${
+                              activeFrame ? "btn-dark" : "btn-outline-dark"
+                            }`}
+                            aria-pressed={activeFrame}
+                            onClick={() =>
+                              onUpdateItem(selectedItem.id, {
+                                frame: frameOption.value,
+                              })
+                            }
+                            disabled={!canEdit}
+                          >
+                            {frameOption.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -360,13 +503,15 @@ export default function SidebarPanels({
 
             <div>
               <label htmlFor="inspector-text" className="form-label fw-semibold small">
-                {selectedItem.type === "image"
-                  ? "Caption"
-                  : selectedItem.type === "swatch"
-                    ? "Swatch name"
-                    : selectedItem.type === "link"
-                      ? "Link title"
-                      : "Text"}
+                {isSelectedSticker
+                  ? "Sticker label"
+                  : selectedItem.type === "image"
+                    ? "Caption"
+                    : selectedItem.type === "swatch"
+                      ? "Swatch name"
+                      : selectedItem.type === "link"
+                        ? "Link title"
+                        : "Text"}
               </label>
               <textarea
                 id="inspector-text"
