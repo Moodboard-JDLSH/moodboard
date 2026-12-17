@@ -32,10 +32,19 @@ const cursorSchema = z
   })
   .strict();
 
+const itemCropSchema = z
+  .object({
+    x: z.number().finite().min(0).max(0.95),
+    y: z.number().finite().min(0).max(0.95),
+    width: z.number().finite().min(0.05).max(1),
+    height: z.number().finite().min(0.05).max(1),
+  })
+  .strict();
+
 const boardItemSchema = z
   .object({
     id: z.string().trim().min(1).max(100),
-    type: z.enum(["image", "link", "note", "swatch", "text"]),
+    type: z.enum(["image", "link", "note", "swatch", "text", "emoji"]),
     src: z.string().max(25000).optional().default(""),
     text: z.string().max(2000).optional().default(""),
     x: z.number().finite().min(-10000).max(10000),
@@ -45,6 +54,10 @@ const boardItemSchema = z
     rotation: z.number().finite().min(-360).max(360),
     z: z.number().finite().min(0).max(10000),
     fontSize: z.number().finite().min(8).max(200).optional(),
+    flipX: z.boolean().optional(),
+    flipY: z.boolean().optional(),
+    frame: z.enum(["none", "circle", "rounded", "heart", "star"]).optional(),
+    crop: itemCropSchema.nullable().optional(),
   })
   .strict();
 

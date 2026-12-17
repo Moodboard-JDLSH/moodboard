@@ -1,11 +1,21 @@
 import mongoose from "mongoose";
 
+const cropSchema = new mongoose.Schema(
+  {
+    x: { type: Number, min: 0, max: 0.95, required: true },
+    y: { type: Number, min: 0, max: 0.95, required: true },
+    width: { type: Number, min: 0.05, max: 1, required: true },
+    height: { type: Number, min: 0.05, max: 1, required: true },
+  },
+  { _id: false },
+);
+
 const boardItemSchema = new mongoose.Schema(
   {
     id: { type: String, required: true },
     type: {
       type: String,
-      enum: ["image", "link", "note", "swatch", "text"],
+      enum: ["image", "link", "note", "swatch", "text", "emoji"],
       required: true,
     },
     src: { type: String, default: "" },
@@ -17,6 +27,14 @@ const boardItemSchema = new mongoose.Schema(
     rotation: { type: Number, default: 0 },
     z: { type: Number, default: 0 },
     fontSize: { type: Number, min: 8, max: 200 },
+    flipX: { type: Boolean, default: false },
+    flipY: { type: Boolean, default: false },
+    frame: {
+      type: String,
+      enum: ["none", "circle", "rounded", "heart", "star"],
+      default: "none",
+    },
+    crop: { type: cropSchema, default: null },
   },
   { _id: false },
 );

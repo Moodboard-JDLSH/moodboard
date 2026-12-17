@@ -1,5 +1,12 @@
-import { useRef, useState } from "react";
-import { NOTE_COLORS, SWATCH_PRESETS, TEXT_PRESETS } from "./constants";
+import { useMemo, useRef, useState } from "react";
+import {
+  DEFAULT_EMOJI_FONT_SIZE,
+  EMOJI_GROUPS,
+  NOTE_COLORS,
+  SWATCH_PRESETS,
+  TEXT_PRESETS,
+} from "./constants";
+import { BUILTIN_STICKERS } from "./stickers";
 import "./editor.css";
 
 function ToolIcon({ name }) {
@@ -80,6 +87,43 @@ function ToolIcon({ name }) {
       </svg>
     );
   }
+  if (name === "emoji") {
+    return (
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+        <line x1="9" y1="9" x2="9.01" y2="9" />
+        <line x1="15" y1="9" x2="15.01" y2="9" />
+      </svg>
+    );
+  }
+  if (name === "sticker") {
+    return (
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+      </svg>
+    );
+  }
   return (
     <svg
       width="20"
@@ -103,6 +147,8 @@ const TOOL_TABS = [
   { id: "text", label: "Text" },
   { id: "swatch", label: "Swatch" },
   { id: "image", label: "Image" },
+  { id: "emoji", label: "Emoji" },
+  { id: "sticker", label: "Sticker" },
   { id: "link", label: "Link" },
 ];
 
@@ -113,6 +159,8 @@ export default function LeftToolPanel({
   onAddNote,
   onAddText,
   onAddSwatch,
+  onAddEmoji,
+  onAddSticker,
   onUploadFile,
   onAddLink,
 }) {
@@ -120,6 +168,21 @@ export default function LeftToolPanel({
   const [activeTool, setActiveTool] = useState("note");
   const [linkUrl, setLinkUrl] = useState("");
   const [linkError, setLinkError] = useState("");
+  const [emojiGroup, setEmojiGroup] = useState("all");
+  const [emojiSearch, setEmojiSearch] = useState("");
+
+  const filteredEmojis = useMemo(() => {
+    const query = emojiSearch.trim().toLowerCase();
+    const groups =
+      emojiGroup === "all"
+        ? EMOJI_GROUPS
+        : EMOJI_GROUPS.filter((group) => group.id === emojiGroup);
+    return groups.flatMap((group) =>
+      group.items.filter(
+        (item) => !query || item.name.includes(query) || item.char.includes(query),
+      ),
+    );
+  }, [emojiGroup, emojiSearch]);
 
   function handleSelectTab(toolId) {
     setActiveTool((prev) => (prev === toolId ? null : toolId));
@@ -339,7 +402,8 @@ export default function LeftToolPanel({
           {activeTool === "image" && (
             <div className="d-grid gap-2">
               <p className="small text-body-secondary mb-1">
-                Upload an image, drag a file onto the canvas, or press Ctrl+V to paste.
+                Upload an image or GIF, drag a file onto the canvas, or press Ctrl+V to
+                paste.
               </p>
               <button
                 type="button"
@@ -358,7 +422,116 @@ export default function LeftToolPanel({
                 onChange={handleFileChange}
               />
               <div className="small text-body-secondary p-2 rounded border bg-light">
-                PNG, JPEG, WebP, or GIF up to 5 MB.
+                PNG, JPEG, WebP, or GIF up to 5 MB. Animated GIFs play in browsers with
+                ImageDecoder support; PNG export saves a static frame.
+              </div>
+            </div>
+          )}
+
+          {activeTool === "emoji" && (
+            <div className="d-grid gap-2">
+              <p className="small text-body-secondary mb-0">
+                Click or drag an emoji onto the board.
+              </p>
+              <label htmlFor="emoji-search-input" className="visually-hidden">
+                Search emojis
+              </label>
+              <input
+                id="emoji-search-input"
+                type="search"
+                className="form-control form-control-sm"
+                placeholder="Search emojis..."
+                value={emojiSearch}
+                onChange={(e) => setEmojiSearch(e.target.value)}
+              />
+              <div
+                className="d-flex flex-wrap gap-1"
+                role="group"
+                aria-label="Emoji categories"
+              >
+                <button
+                  type="button"
+                  className={`btn btn-sm ${
+                    emojiGroup === "all" ? "btn-dark" : "btn-outline-dark"
+                  }`}
+                  onClick={() => setEmojiGroup("all")}
+                >
+                  All
+                </button>
+                {EMOJI_GROUPS.map((group) => (
+                  <button
+                    key={group.id}
+                    type="button"
+                    className={`btn btn-sm ${
+                      emojiGroup === group.id ? "btn-dark" : "btn-outline-dark"
+                    }`}
+                    onClick={() => setEmojiGroup(group.id)}
+                  >
+                    {group.label}
+                  </button>
+                ))}
+              </div>
+              {filteredEmojis.length === 0 ? (
+                <p className="small text-body-secondary mb-0">No matching emojis.</p>
+              ) : (
+                <div className="editor-emoji-grid">
+                  {filteredEmojis.map((entry) => (
+                    <button
+                      key={entry.char}
+                      type="button"
+                      draggable
+                      className="editor-emoji-btn"
+                      aria-label={`Add ${entry.name} emoji`}
+                      title={entry.name}
+                      onDragStart={(e) =>
+                        handleDragStart(e, {
+                          type: "emoji",
+                          text: entry.char,
+                          fontSize: DEFAULT_EMOJI_FONT_SIZE,
+                          width: 96,
+                          height: 96,
+                        })
+                      }
+                      onClick={() => onAddEmoji(entry.char)}
+                    >
+                      {entry.char}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTool === "sticker" && (
+            <div className="d-grid gap-2">
+              <p className="small text-body-secondary mb-1">
+                Click or drag a sticker onto the board.
+              </p>
+              <div className="editor-sticker-grid">
+                {BUILTIN_STICKERS.map((sticker) => (
+                  <button
+                    key={sticker.id}
+                    type="button"
+                    draggable
+                    className="editor-sticker-btn"
+                    aria-label={`Add ${sticker.label} sticker`}
+                    onDragStart={(e) =>
+                      handleDragStart(e, {
+                        type: "image",
+                        src: sticker.src,
+                        text: sticker.label,
+                        width: 140,
+                        height: 140,
+                      })
+                    }
+                    onClick={() => onAddSticker(sticker)}
+                  >
+                    <img src={sticker.src} alt="" className="editor-sticker-thumb" />
+                    <span className="small fw-semibold text-truncate w-100 text-center">
+                      {sticker.label}
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
           )}

@@ -121,3 +121,106 @@ test("updateBoardForUser validates backgroundColor and preserves default when om
   assert.equal(updated.backgroundColor, "#e8edf7");
   assert.equal(updated.items[0].fontSize, 28);
 });
+
+test("updateBoardForUser sanitizes image crop, flip, frame, and emoji items", async (t) => {
+  const sampleBoard = {
+    _id: BOARD_ID,
+    title: "Image & Emoji Board",
+    category: "styling",
+    ownerId: OWNER_ID,
+    visibility: "private",
+    backgroundColor: "#f7f3ec",
+    members: [{ userId: OWNER_ID, role: "owner" }],
+    items: [],
+    tags: [],
+    async save() {
+      return this;
+    },
+    toJSON() {
+      return {
+        _id: this._id,
+        title: this.title,
+        category: this.category,
+        ownerId: this.ownerId,
+        visibility: this.visibility,
+        backgroundColor: this.backgroundColor,
+        members: this.members,
+        items: this.items,
+        tags: this.tags,
+      };
+    },
+  };
+
+  t.mock.method(Board, "findById", async () => sampleBoard);
+
+  const updated = await updateBoardForUser(BOARD_ID, OWNER_ID, {
+    items: [
+      {
+        id: "img-1",
+        type: "image",
+        src: "/uploads/sample.gif",
+        text: "GIF",
+        x: 20,
+        y: 30,
+        width: 220,
+        height: 180,
+        rotation: 90,
+        z: 1,
+        flipX: true,
+        flipY: false,
+        frame: "heart",
+        crop: { x: 0.25, y: 0.1, width: 0.5, height: 0.8 },
+      },
+      {
+        id: "img-2",
+        type: "image",
+        src: "data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E",
+        text: "Sticker",
+        x: 60,
+        y: 60,
+        width: 140,
+        height: 140,
+        rotation: 0,
+        z: 2,
+        frame: "invalid-frame",
+        crop: { x: 0.8, y: 0.8, width: 0.9, height: 0.9 },
+      },
+      {
+        id: "emoji-1",
+        type: "emoji",
+        src: "ignored",
+        text: "✨",
+        x: 100,
+        y: 120,
+        width: 96,
+        height: 96,
+        rotation: 15,
+        z: 3,
+        fontSize: 64,
+      },
+    ],
+  });
+
+  assert.equal(updated.items[0].flipX, true);
+  assert.equal(updated.items[0].flipY, false);
+  assert.equal(updated.items[0].frame, "heart");
+  assert.deepEqual(updated.items[0].crop, {
+    x: 0.25,
+    y: 0.1,
+    width: 0.5,
+    height: 0.8,
+  });
+
+  assert.equal(updated.items[1].frame, "none");
+  assert.deepEqual(updated.items[1].crop, {
+    x: 0.8,
+    y: 0.8,
+    width: 0.2,
+    height: 0.2,
+  });
+
+  assert.equal(updated.items[2].type, "emoji");
+  assert.equal(updated.items[2].src, "");
+  assert.equal(updated.items[2].text, "✨");
+  assert.equal(updated.items[2].fontSize, 64);
+});

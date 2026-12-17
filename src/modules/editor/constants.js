@@ -46,11 +46,20 @@ export const SWATCH_PRESETS = [
 
 export const NOTE_COLORS = ["#ffe29a", "#f7f3ec", "#ffcadb", "#d5e3c4", "#c9d6ff"];
 
+export const IMAGE_FRAMES = [
+  { value: "none", label: "Card" },
+  { value: "circle", label: "Circle" },
+  { value: "rounded", label: "Rounded" },
+  { value: "heart", label: "Heart" },
+  { value: "star", label: "Star" },
+];
+
 export const FONT_SIZE_MIN = 10;
 export const FONT_SIZE_MAX = 96;
 export const FONT_SIZE_PRESETS = [12, 16, 20, 28, 36, 48];
 export const DEFAULT_TEXT_FONT_SIZE = 20;
 export const DEFAULT_NOTE_FONT_SIZE = 14;
+export const DEFAULT_EMOJI_FONT_SIZE = 56;
 
 export const TEXT_PRESETS = [
   {
@@ -76,6 +85,94 @@ export const TEXT_PRESETS = [
     fontSize: 16,
     width: 240,
     height: 100,
+  },
+];
+
+export const EMOJI_GROUPS = [
+  {
+    id: "mood",
+    label: "Mood",
+    items: [
+      { char: "✨", name: "sparkles" },
+      { char: "🔥", name: "fire" },
+      { char: "💖", name: "heart" },
+      { char: "🌟", name: "star" },
+      { char: "🌈", name: "rainbow" },
+      { char: "☀️", name: "sun" },
+      { char: "🌙", name: "moon" },
+      { char: "⚡", name: "lightning" },
+      { char: "💫", name: "dizzy star" },
+      { char: "🎉", name: "party" },
+      { char: "😍", name: "heart eyes" },
+      { char: "😎", name: "cool sunglasses" },
+      { char: "🥳", name: "celebrate" },
+      { char: "🤩", name: "star struck" },
+      { char: "🥰", name: "love" },
+      { char: "🤍", name: "white heart" },
+    ],
+  },
+  {
+    id: "studio",
+    label: "Studio",
+    items: [
+      { char: "🎨", name: "palette paint" },
+      { char: "🖌️", name: "paintbrush" },
+      { char: "✏️", name: "pencil" },
+      { char: "📐", name: "ruler triangle" },
+      { char: "✂️", name: "scissors" },
+      { char: "📷", name: "camera" },
+      { char: "🎞️", name: "film" },
+      { char: "💡", name: "idea lightbulb" },
+      { char: "📌", name: "pin" },
+      { char: "📎", name: "paperclip" },
+      { char: "🏷️", name: "tag label" },
+      { char: "🧩", name: "puzzle" },
+      { char: "🪞", name: "mirror" },
+      { char: "🪩", name: "disco ball" },
+      { char: "💎", name: "gem diamond" },
+      { char: "🪄", name: "magic wand" },
+    ],
+  },
+  {
+    id: "style",
+    label: "Style",
+    items: [
+      { char: "👗", name: "dress" },
+      { char: "🧥", name: "coat jacket" },
+      { char: "👠", name: "heel shoe" },
+      { char: "👜", name: "handbag" },
+      { char: "🕶️", name: "sunglasses" },
+      { char: "👒", name: "hat" },
+      { char: "🧣", name: "scarf" },
+      { char: "💍", name: "ring" },
+      { char: "💄", name: "lipstick" },
+      { char: "🧵", name: "thread" },
+      { char: "🪡", name: "needle" },
+      { char: "👟", name: "sneaker" },
+      { char: "🎀", name: "ribbon bow" },
+      { char: "👑", name: "crown" },
+    ],
+  },
+  {
+    id: "nature",
+    label: "Nature",
+    items: [
+      { char: "🌿", name: "leaf herb" },
+      { char: "🌸", name: "blossom flower" },
+      { char: "🌺", name: "hibiscus" },
+      { char: "🌻", name: "sunflower" },
+      { char: "🌵", name: "cactus" },
+      { char: "🪴", name: "potted plant" },
+      { char: "🪵", name: "wood" },
+      { char: "🕯️", name: "candle" },
+      { char: "🛋️", name: "sofa couch" },
+      { char: "🏺", name: "vase ceramic" },
+      { char: "🍵", name: "matcha tea" },
+      { char: "☕", name: "coffee" },
+      { char: "🥐", name: "croissant" },
+      { char: "🍓", name: "strawberry" },
+      { char: "🍒", name: "cherry" },
+    ],
   },
 ];
 

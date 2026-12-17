@@ -6,6 +6,7 @@ import BoardListPage from "./BoardListPage";
 import {
   ALLOWED_IMAGE_TYPES,
   DEFAULT_BOARD_BACKGROUND,
+  DEFAULT_EMOJI_FONT_SIZE,
   DEFAULT_NOTE_FONT_SIZE,
   DEFAULT_TEXT_FONT_SIZE,
   MAX_IMAGE_BYTES,
@@ -15,6 +16,7 @@ import {
 import { fetchLinkPreview, getBoard, updateBoard, uploadBoardImage } from "./editorApi";
 import LeftToolPanel from "./LeftToolPanel";
 import SidebarPanels from "./SidebarPanels";
+import { isStickerItem } from "./stickers";
 import Toolbar from "./Toolbar";
 
 function createItemId(prefix) {
@@ -79,6 +81,7 @@ function BoardEditorWorkspace({ boardId }) {
   const [uploading, setUploading] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [croppingItemId, setCroppingItemId] = useState(null);
 
   const items = history.present;
   const canEdit = board?.myRole === "owner" || board?.myRole === "editor";
@@ -116,6 +119,17 @@ function BoardEditorWorkspace({ boardId }) {
   const selectedItem = useMemo(
     () => items.find((item) => item.id === selectedId) || null,
     [items, selectedId],
+  );
+
+  const croppingItem = useMemo(
+    () =>
+      croppingItemId
+        ? items.find(
+            (item) =>
+              item.id === croppingItemId && item.type === "image" && !isStickerItem(item),
+          ) || null
+        : null,
+    [croppingItemId, items],
   );
 
   const fetchBoard = useCallback(async () => {
@@ -290,7 +304,7 @@ function BoardEditorWorkspace({ boardId }) {
       }
       const copy = {
         ...source,
-        id: createItemId(source.type),
+        id: createItemId(isStickerItem(source) ? "sticker" : source.type),
         x: (source.x || 0) + 28,
         y: (source.y || 0) + 28,
         z: getNextZ(items),
@@ -398,6 +412,48 @@ function BoardEditorWorkspace({ boardId }) {
     [addItem, items.length],
   );
 
+  const handleAddEmoji = useCallback(
+    (emojiChar, overrides = {}, position = null) => {
+      addItem(
+        {
+          id: createItemId("emoji"),
+          type: "emoji",
+          src: "",
+          text: emojiChar || overrides.text || "✨",
+          fontSize: overrides.fontSize || DEFAULT_EMOJI_FONT_SIZE,
+          width: overrides.width || 96,
+          height: overrides.height || 96,
+        },
+        position,
+      );
+    },
+    [addItem],
+  );
+
+  const handleAddSticker = useCallback(
+    (sticker, position = null) => {
+      if (!sticker?.src) {
+        return;
+      }
+      addItem(
+        {
+          id: createItemId("sticker"),
+          type: "image",
+          src: sticker.src,
+          text: sticker.label || "Sticker",
+          width: sticker.width || 140,
+          height: sticker.height || 140,
+          flipX: false,
+          flipY: false,
+          frame: "none",
+          crop: null,
+        },
+        position,
+      );
+    },
+    [addItem],
+  );
+
   const handleUploadFile = useCallback(
     async (file, position = null) => {
       if (!canEdit || !board) {
@@ -489,6 +545,22 @@ function BoardEditorWorkspace({ boardId }) {
     }
     if (payload.type === "swatch") {
       handleAddSwatch(payload, position);
+      return;
+    }
+    if (payload.type === "emoji") {
+      handleAddEmoji(payload.text, payload, position);
+      return;
+    }
+    if (payload.type === "image" && payload.src) {
+      handleAddSticker(
+        {
+          src: payload.src,
+          label: payload.text,
+          width: payload.width,
+          height: payload.height,
+        },
+        position,
+      );
     }
   }
 
@@ -630,6 +702,8 @@ function BoardEditorWorkspace({ boardId }) {
           onAddNote={handleAddNote}
           onAddText={handleAddText}
           onAddSwatch={handleAddSwatch}
+          onAddEmoji={handleAddEmoji}
+          onAddSticker={handleAddSticker}
           onUploadFile={handleUploadFile}
           onAddLink={handleAddLink}
         />
@@ -652,6 +726,12 @@ function BoardEditorWorkspace({ boardId }) {
             onDropImageFile={handleUploadFile}
             onDropToolItem={handleDropToolItem}
             onCursorMove={emitCursor}
+            croppingItem={croppingItem}
+            onApplyCrop={(itemId, crop) => {
+              handleChangeItem(itemId, { crop });
+              setCroppingItemId(null);
+            }}
+            onCancelCrop={() => setCroppingItemId(null)}
           />
         </div>
 
@@ -667,6 +747,7 @@ function BoardEditorWorkspace({ boardId }) {
             onDuplicateItem={handleDuplicateItem}
             onReorderLayer={handleReorderLayer}
             onUpdateBoardMeta={handleUpdateBoardMeta}
+            onStartCrop={(item) => setCroppingItemId(item.id)}
           />
         </div>
       </div>

@@ -5,6 +5,13 @@ import { sanitizeText } from "./sanitizeService.js";
 const HEX_COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const DATA_IMAGE_RE =
   /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml)(;[a-zA-Z0-9=+.-]+)*,[\s\S]+$/i;
+const ALLOWED_IMAGE_FRAMES = new Set([
+  "none",
+  "circle",
+  "rounded",
+  "heart",
+  "star",
+]);
 
 export function getBoardRole(board, userId) {
   if (!userId) {
@@ -46,7 +53,7 @@ function sanitizeItemSrc(type, rawSrc) {
     return HEX_COLOR_RE.test(src) ? src.toLowerCase() : "";
   }
 
-  if (type === "text") {
+  if (type === "text" || type === "emoji") {
     return "";
   }
 
@@ -83,6 +90,34 @@ function sanitizeItemSrc(type, rawSrc) {
   return "";
 }
 
+function sanitizeCrop(rawCrop) {
+  if (!rawCrop || typeof rawCrop !== "object") {
+    return null;
+  }
+  const rawX = Number(rawCrop.x);
+  const rawY = Number(rawCrop.y);
+  const rawWidth = Number(rawCrop.width);
+  const rawHeight = Number(rawCrop.height);
+  if (
+    !Number.isFinite(rawX) ||
+    !Number.isFinite(rawY) ||
+    !Number.isFinite(rawWidth) ||
+    !Number.isFinite(rawHeight)
+  ) {
+    return null;
+  }
+  const x = Math.max(0, Math.min(0.95, rawX));
+  const y = Math.max(0, Math.min(0.95, rawY));
+  const width = Math.max(0.05, Math.min(1 - x, rawWidth));
+  const height = Math.max(0.05, Math.min(1 - y, rawHeight));
+  return {
+    x: Math.round(x * 10000) / 10000,
+    y: Math.round(y * 10000) / 10000,
+    width: Math.round(width * 10000) / 10000,
+    height: Math.round(height * 10000) / 10000,
+  };
+}
+
 function sanitizeItems(items) {
   if (!Array.isArray(items)) {
     return [];
@@ -100,6 +135,14 @@ function sanitizeItems(items) {
     z: Number.isFinite(item.z) ? item.z : index + 1,
     ...(Number.isFinite(item.fontSize)
       ? { fontSize: Math.max(8, Math.min(200, Math.round(item.fontSize))) }
+      : {}),
+    ...(item.type === "image"
+      ? {
+          flipX: Boolean(item.flipX),
+          flipY: Boolean(item.flipY),
+          frame: ALLOWED_IMAGE_FRAMES.has(item.frame) ? item.frame : "none",
+          crop: sanitizeCrop(item.crop),
+        }
       : {}),
   }));
 }
