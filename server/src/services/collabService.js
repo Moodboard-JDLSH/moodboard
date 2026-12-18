@@ -353,14 +353,31 @@ export async function getBoardByShareToken(token) {
     .limit(50)
     .populate("userId", "name avatarUrl");
 
+  const sharedItems = (board.items || []).map((rawItem) => {
+    const item = typeof rawItem.toJSON === "function" ? rawItem.toJSON() : { ...rawItem };
+    if (
+      item.type === "image" &&
+      typeof item.src === "string" &&
+      item.src.startsWith("/uploads/")
+    ) {
+      const separator = item.src.includes("?") ? "&" : "?";
+      return {
+        ...item,
+        src: `${item.src}${separator}share=${encodeURIComponent(token)}`,
+      };
+    }
+    return item;
+  });
+
   return {
     board: {
       _id: String(board._id),
       title: board.title,
       category: board.category,
       visibility: board.visibility,
+      backgroundColor: board.backgroundColor || "#f7f3ec",
       tags: board.tags || [],
-      items: board.items || [],
+      items: sharedItems,
       owner: {
         _id: String(board.ownerId?._id || board.ownerId),
         name: board.ownerId?.name || "Creator",

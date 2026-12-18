@@ -224,3 +224,57 @@ test("updateBoardForUser sanitizes image crop, flip, frame, and emoji items", as
   assert.equal(updated.items[2].text, "✨");
   assert.equal(updated.items[2].fontSize, 64);
 });
+
+test("updateBoardForUser persists Public -> Private -> Public visibility transitions and blocks editors", async (t) => {
+  const editorId = "65f000000000000000000503";
+  const sampleBoard = {
+    _id: BOARD_ID,
+    title: "Vision Board",
+    category: "vision",
+    ownerId: OWNER_ID,
+    visibility: "public",
+    backgroundColor: "#f7f3ec",
+    members: [
+      { userId: OWNER_ID, role: "owner" },
+      { userId: editorId, role: "editor" },
+    ],
+    items: [],
+    tags: [],
+    async save() {
+      return this;
+    },
+    toJSON() {
+      return {
+        _id: this._id,
+        title: this.title,
+        category: this.category,
+        ownerId: this.ownerId,
+        visibility: this.visibility,
+        backgroundColor: this.backgroundColor,
+        members: this.members,
+        items: this.items,
+        tags: this.tags,
+      };
+    },
+  };
+
+  t.mock.method(Board, "findById", async () => sampleBoard);
+
+  await assert.rejects(
+    () => updateBoardForUser(BOARD_ID, editorId, { visibility: "private" }),
+    (err) => err.statusCode === 403,
+  );
+  assert.equal(sampleBoard.visibility, "public");
+
+  const toPrivate = await updateBoardForUser(BOARD_ID, OWNER_ID, {
+    visibility: "private",
+  });
+  assert.equal(sampleBoard.visibility, "private");
+  assert.equal(toPrivate.visibility, "private");
+
+  const toPublic = await updateBoardForUser(BOARD_ID, OWNER_ID, {
+    visibility: "public",
+  });
+  assert.equal(sampleBoard.visibility, "public");
+  assert.equal(toPublic.visibility, "public");
+});

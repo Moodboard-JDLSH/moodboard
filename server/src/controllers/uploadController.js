@@ -1,7 +1,9 @@
 import { AppError } from "../middleware/errorHandler.js";
 import { saveValidatedImage } from "../middleware/upload.js";
 import { Board } from "../models/Board.js";
+import { Upload } from "../models/Upload.js";
 import { canEditBoard } from "../services/boardService.js";
+import { authorizeUploadAccess } from "../services/uploadService.js";
 
 const OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/;
 
@@ -31,5 +33,34 @@ export async function uploadImage(req, res) {
   }
 
   const saved = await saveValidatedImage(req.file.buffer);
-  res.status(201).json(saved);
+  await Upload.create({
+    filename: saved.filename,
+    uploaderId: req.user._id,
+    boardId: boardId || null,
+  });
+
+  res.status(201).json({
+    url: saved.url,
+    mimeType: saved.mimeType,
+    size: saved.size,
+  });
+}
+
+export async function serveUploadedImage(req, res) {
+  const shareToken = typeof req.query?.share === "string" ? req.query.share : "";
+  const access = await authorizeUploadAccess(req.params.filename, {
+    userId: req.user?._id || null,
+    shareToken,
+  });
+
+  res.setHeader("Cache-Control", "private, no-store, max-age=0");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  res.setHeader("Vary", "Cookie");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.sendFile(access.filePath, {
+    cacheControl: false,
+    etag: false,
+    lastModified: false,
+  });
 }

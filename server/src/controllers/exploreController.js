@@ -9,11 +9,13 @@ import {
 
 export async function listExploreBoards(req, res) {
   const data = await listPublicBoards(req.validated.query, req.user?._id || null);
+  res.setHeader("Cache-Control", "no-store");
   res.status(200).json(data);
 }
 
 export async function getExploreBoard(req, res) {
   const board = await getPublicBoardDetail(req.validated.params.id, req.user?._id || null);
+  res.setHeader("Cache-Control", "no-store");
   res.status(200).json({ board });
 }
 

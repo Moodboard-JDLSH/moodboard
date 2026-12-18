@@ -8,11 +8,13 @@ import {
 
 export async function listBoards(req, res) {
   const boards = await listUserBoards(req.user._id);
+  res.setHeader("Cache-Control", "no-store");
   res.status(200).json({ boards });
 }
 
 export async function getBoard(req, res) {
   const board = await getBoardById(req.validated.params.id, req.user?._id || null);
+  res.setHeader("Cache-Control", "no-store");
   res.status(200).json({ board });
 }
 

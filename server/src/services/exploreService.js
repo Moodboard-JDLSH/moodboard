@@ -55,6 +55,7 @@ function serializePublicBoard(
     _id: boardId,
     title: board.title,
     category: board.category,
+    backgroundColor: board.backgroundColor || "#f7f3ec",
     tags: board.tags || [],
     items: board.items || [],
     remixOf: remix,
@@ -335,6 +336,15 @@ export async function remixPublicBoard(boardId, userId, payload = {}) {
     height: item.height ?? 160,
     rotation: item.rotation ?? 0,
     z: item.z ?? index + 1,
+    ...(item.fontSize !== undefined ? { fontSize: item.fontSize } : {}),
+    ...(item.type === "image"
+      ? {
+          flipX: Boolean(item.flipX),
+          flipY: Boolean(item.flipY),
+          frame: item.frame || "none",
+          crop: item.crop || null,
+        }
+      : {}),
   }));
 
   const remixed = await Board.create({
@@ -342,6 +352,7 @@ export async function remixPublicBoard(boardId, userId, payload = {}) {
     category: source.category,
     ownerId: userId,
     visibility: payload.visibility || "private",
+    backgroundColor: source.backgroundColor || "#f7f3ec",
     members: [{ userId, role: "owner" }],
     tags: source.tags || [],
     items: clonedItems,

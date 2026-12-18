@@ -59,11 +59,15 @@ export default function SidebarPanels({
   onUpdateBoardMeta,
   onStartCrop,
 }) {
+  const persistedVisibility = board.visibility === "public" ? "public" : "private";
   const [activeTab, setActiveTab] = useState("inspector");
   const [metaTitle, setMetaTitle] = useState(board.title || "");
   const [metaCategory, setMetaCategory] = useState(board.category || "uiux");
-  const [metaVisibility, setMetaVisibility] = useState(board.visibility || "private");
+  const [metaVisibility, setMetaVisibility] = useState(persistedVisibility);
   const [metaTags, setMetaTags] = useState((board.tags || []).join(", "));
+  const [metaSaving, setMetaSaving] = useState(false);
+  const [metaSuccess, setMetaSuccess] = useState("");
+  const [metaError, setMetaError] = useState("");
   const [bgHex, setBgHex] = useState(board.backgroundColor || DEFAULT_BOARD_BACKGROUND);
   const [swatchHex, setSwatchHex] = useState("#ff6b57");
   const [fontSizeDraft, setFontSizeDraft] = useState("20");
@@ -71,7 +75,7 @@ export default function SidebarPanels({
   useEffect(() => {
     setMetaTitle(board.title || "");
     setMetaCategory(board.category || "uiux");
-    setMetaVisibility(board.visibility || "private");
+    setMetaVisibility(board.visibility === "public" ? "public" : "private");
     setMetaTags((board.tags || []).join(", "));
     setBgHex(board.backgroundColor || DEFAULT_BOARD_BACKGROUND);
   }, [board.backgroundColor, board.category, board.tags, board.title, board.visibility]);
@@ -111,10 +115,12 @@ export default function SidebarPanels({
     onUpdateBoardMeta({ backgroundColor: normalized });
   }
 
-  function handleMetaSubmit(event) {
+  async function handleMetaSubmit(event) {
     event.preventDefault();
     const trimmed = metaTitle.trim();
     if (!trimmed) {
+      setMetaError("Board title cannot be empty.");
+      setMetaSuccess("");
       return;
     }
     const tags = metaTags
@@ -123,12 +129,40 @@ export default function SidebarPanels({
       .filter(Boolean)
       .slice(0, 15);
 
-    onUpdateBoardMeta({
-      title: trimmed,
-      category: metaCategory,
-      ...(board.myRole === "owner" ? { visibility: metaVisibility } : {}),
-      tags,
-    });
+    const previousVisibility = board.visibility === "public" ? "public" : "private";
+    const visibilityChanged =
+      board.myRole === "owner" && metaVisibility !== previousVisibility;
+
+    setMetaSaving(true);
+    setMetaError("");
+    setMetaSuccess("");
+    try {
+      const savedBoard = await onUpdateBoardMeta(
+        {
+          title: trimmed,
+          category: metaCategory,
+          ...(board.myRole === "owner" ? { visibility: metaVisibility } : {}),
+          tags,
+        },
+        { immediate: true },
+      );
+
+      const confirmedVisibility = savedBoard?.visibility || previousVisibility;
+      if (visibilityChanged && savedBoard?.visibility) {
+        setMetaSuccess(
+          confirmedVisibility === "private"
+            ? "Board visibility changed to Private."
+            : "Board visibility changed to Public.",
+        );
+      } else {
+        setMetaSuccess("Board details saved.");
+      }
+    } catch (err) {
+      setMetaVisibility(previousVisibility);
+      setMetaError(err.message || "Failed to save board details.");
+    } finally {
+      setMetaSaving(false);
+    }
   }
 
   const isSelectedSticker = isStickerItem(selectedItem);
@@ -736,6 +770,16 @@ export default function SidebarPanels({
 
             <form onSubmit={handleMetaSubmit} className="d-grid gap-2 pt-3 border-top">
               <h2 className="h5 mb-1">Board details</h2>
+              {metaError && (
+                <div className="alert alert-danger py-2 px-2 small mb-0" role="alert">
+                  {metaError}
+                </div>
+              )}
+              {metaSuccess && (
+                <div className="alert alert-success py-2 px-2 small mb-0" role="status">
+                  {metaSuccess}
+                </div>
+              )}
               <div>
                 <label
                   htmlFor="board-meta-title"
@@ -748,9 +792,12 @@ export default function SidebarPanels({
                   type="text"
                   className="form-control form-control-sm"
                   value={metaTitle}
-                  onChange={(e) => setMetaTitle(e.target.value)}
+                  onChange={(e) => {
+                    setMetaTitle(e.target.value);
+                    setMetaSuccess("");
+                  }}
                   maxLength={120}
-                  disabled={!canEdit}
+                  disabled={!canEdit || metaSaving}
                   required
                 />
               </div>
@@ -765,8 +812,11 @@ export default function SidebarPanels({
                   id="board-meta-category"
                   className="form-select form-select-sm"
                   value={metaCategory}
-                  onChange={(e) => setMetaCategory(e.target.value)}
-                  disabled={!canEdit}
+                  onChange={(e) => {
+                    setMetaCategory(e.target.value);
+                    setMetaSuccess("");
+                  }}
+                  disabled={!canEdit || metaSaving}
                 >
                   {BOARD_CATEGORIES.map((entry) => (
                     <option key={entry.value} value={entry.value}>
@@ -787,7 +837,12 @@ export default function SidebarPanels({
                     id="board-meta-visibility"
                     className="form-select form-select-sm"
                     value={metaVisibility}
-                    onChange={(e) => setMetaVisibility(e.target.value)}
+                    onChange={(e) => {
+                      setMetaVisibility(e.target.value);
+                      setMetaSuccess("");
+                      setMetaError("");
+                    }}
+                    disabled={metaSaving}
                   >
                     <option value="private">Private</option>
                     <option value="public">Public</option>
@@ -804,13 +859,20 @@ export default function SidebarPanels({
                   className="form-control form-control-sm"
                   placeholder="minimal, editorial"
                   value={metaTags}
-                  onChange={(e) => setMetaTags(e.target.value)}
-                  disabled={!canEdit}
+                  onChange={(e) => {
+                    setMetaTags(e.target.value);
+                    setMetaSuccess("");
+                  }}
+                  disabled={!canEdit || metaSaving}
                 />
               </div>
               {canEdit && (
-                <button type="submit" className="btn btn-accent btn-sm mt-1">
-                  Apply board details
+                <button
+                  type="submit"
+                  className="btn btn-accent btn-sm mt-1"
+                  disabled={metaSaving}
+                >
+                  {metaSaving ? "Saving..." : "Apply board details"}
                 </button>
               )}
             </form>

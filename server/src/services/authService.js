@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import { env } from "../config/env.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { UPLOADS_DIR } from "../middleware/upload.js";
@@ -11,6 +12,7 @@ import { Comment } from "../models/Comment.js";
 import { Follow } from "../models/Follow.js";
 import { Like } from "../models/Like.js";
 import { Save } from "../models/Save.js";
+import { Upload } from "../models/Upload.js";
 import { User } from "../models/User.js";
 import { sanitizeText } from "./sanitizeService.js";
 
@@ -142,6 +144,9 @@ async function removeUnreferencedUploads(urls) {
       if (err?.code !== "ENOENT") {
         throw err;
       }
+    }
+    if (mongoose.connection.readyState === 1) {
+      await Upload.deleteOne({ filename: path.basename(targetPath) }).catch(() => {});
     }
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ReadOnlyBoardCanvas from "./ReadOnlyBoardCanvas";
 
 const CATEGORY_LABELS = {
   uiux: "UI/UX",
@@ -7,6 +8,20 @@ const CATEGORY_LABELS = {
   interior: "Interior",
   vision: "Vision board",
 };
+
+function getInitials(name) {
+  if (!name) {
+    return "C";
+  }
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || "")
+      .join("") || "C"
+  );
+}
 
 function formatDate(value) {
   if (!value) {
@@ -26,8 +41,10 @@ function formatDate(value) {
 export default function BoardPreviewModal({
   board,
   currentUserId,
+  activeTag = "",
   busyAction,
   onClose,
+  onSelectTag,
   onLike,
   onSave,
   onFollow,
@@ -35,11 +52,13 @@ export default function BoardPreviewModal({
 }) {
   const [remixTitle, setRemixTitle] = useState("");
   const [remixVisibility, setRemixVisibility] = useState("private");
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
     if (board) {
       setRemixTitle(`${board.title} (Remix)`.slice(0, 120));
       setRemixVisibility("private");
+      setAvatarFailed(false);
     }
   }, [board]);
 
@@ -60,7 +79,6 @@ export default function BoardPreviewModal({
     return null;
   }
 
-  const sortedItems = [...(board.items || [])].sort((a, b) => (a.z || 0) - (b.z || 0));
   const isOwner = Boolean(currentUserId && board.owner?._id === currentUserId);
 
   function handleRemixSubmit(event) {
@@ -82,13 +100,13 @@ export default function BoardPreviewModal({
       }}
     >
       <div
-        className="explore-modal-dialog p-4"
+        className="explore-modal-dialog p-3 p-md-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="explore-modal-title"
       >
         <div className="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
-          <div>
+          <div className="min-w-0">
             <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
               <span className="badge text-bg-light border">
                 {CATEGORY_LABELS[board.category] || board.category}
@@ -98,28 +116,96 @@ export default function BoardPreviewModal({
                   Remixed from {board.remixOf.title}
                 </span>
               )}
+              <span className="small text-body-secondary">
+                Updated {formatDate(board.updatedAt)}
+              </span>
             </div>
-            <h2 id="explore-modal-title" className="h3 mb-1 text-break">
+            <h2 id="explore-modal-title" className="h3 mb-2 text-break">
               {board.title}
             </h2>
-            <p className="small text-body-secondary mb-0">
-              By {board.owner?.name || "Creator"} · {board.owner?.followersCount || 0}{" "}
-              {board.owner?.followersCount === 1 ? "follower" : "followers"} · Updated{" "}
-              {formatDate(board.updatedAt)}
-            </p>
+
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              {board.owner?.avatarUrl && !avatarFailed ? (
+                <img
+                  src={board.owner.avatarUrl}
+                  alt=""
+                  className="avatar-badge"
+                  onError={() => setAvatarFailed(true)}
+                />
+              ) : (
+                <span className="avatar-badge" aria-hidden="true">
+                  {getInitials(board.owner?.name)}
+                </span>
+              )}
+              <span className="small fw-semibold">{board.owner?.name || "Creator"}</span>
+              <span className="small text-body-secondary">
+                · {board.owner?.followersCount || 0}{" "}
+                {board.owner?.followersCount === 1 ? "follower" : "followers"}
+              </span>
+              {!isOwner && board.owner?._id && (
+                <button
+                  type="button"
+                  className={`btn btn-sm rounded-pill px-3 ${
+                    board.owner.isFollowing ? "btn-dark" : "btn-outline-dark"
+                  }`}
+                  onClick={() => onFollow(board.owner._id)}
+                  disabled={busyAction === `follow:${board.owner._id}`}
+                  aria-pressed={board.owner.isFollowing}
+                >
+                  {board.owner.isFollowing ? "Following" : "Follow"}
+                </button>
+              )}
+            </div>
           </div>
 
-          <button
-            type="button"
-            className="btn btn-outline-dark btn-sm rounded-pill px-3"
-            onClick={onClose}
-            aria-label="Close preview"
-          >
-            Close
-          </button>
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-accent btn-sm px-3"
+              onClick={() =>
+                onRemix(board._id, {
+                  title: remixTitle.trim() || `${board.title} (Remix)`,
+                  visibility: remixVisibility,
+                })
+              }
+              disabled={busyAction === `remix:${board._id}`}
+            >
+              {busyAction === `remix:${board._id}` ? "Remixing..." : "Remix"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline-dark btn-sm rounded-pill px-3"
+              onClick={onClose}
+              aria-label="Close preview"
+            >
+              Close
+            </button>
+          </div>
         </div>
 
-        <div className="d-flex flex-wrap align-items-center gap-2 mb-4">
+        {(board.tags || []).length > 0 && (
+          <div className="d-flex flex-wrap align-items-center gap-1 mb-3">
+            {board.tags.map((tag) => {
+              const isActive = activeTag === tag;
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  className={`explore-tag-btn${isActive ? " active" : ""}`}
+                  onClick={() => {
+                    onSelectTag?.(isActive ? "" : tag);
+                    onClose();
+                  }}
+                  aria-pressed={isActive}
+                >
+                  #{tag}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
           <button
             type="button"
             className={`btn btn-sm rounded-pill px-3 ${
@@ -144,93 +230,21 @@ export default function BoardPreviewModal({
           >
             {board.savedByMe ? "Saved" : "Save"} ({board.savesCount || 0})
           </button>
-
-          {!isOwner && board.owner?._id && (
-            <button
-              type="button"
-              className={`btn btn-sm rounded-pill px-3 ${
-                board.owner.isFollowing ? "btn-dark" : "btn-outline-dark"
-              }`}
-              onClick={() => onFollow(board.owner._id)}
-              disabled={busyAction === `follow:${board.owner._id}`}
-              aria-pressed={board.owner.isFollowing}
-            >
-              {board.owner.isFollowing ? "Following creator" : "Follow creator"}
-            </button>
-          )}
         </div>
 
-        {sortedItems.length === 0 ? (
-          <div
-            className="p-4 text-center rounded-3 mb-4"
-            style={{ background: "var(--paper)" }}
-          >
-            <p className="mb-0 text-body-secondary">This board has no items yet.</p>
-          </div>
-        ) : (
-          <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-3 mb-4">
-            {sortedItems.map((item) => (
-              <div className="col" key={item.id}>
-                <div
-                  className="surface-card p-3 h-100 d-flex flex-column"
-                  style={{
-                    background:
-                      item.type === "note" ? item.src || "var(--paper)" : "#ffffff",
-                  }}
-                >
-                  <span className="badge text-bg-light border align-self-start mb-2 text-uppercase">
-                    {item.type}
-                  </span>
-
-                  {item.type === "image" && item.src && (
-                    <img
-                      src={item.src}
-                      alt={item.text || board.title}
-                      className="img-fluid rounded-3 mb-2"
-                      style={{ maxHeight: "200px", objectFit: "cover" }}
-                    />
-                  )}
-
-                  {item.type === "swatch" && (
-                    <div
-                      className="rounded-3 mb-2 border"
-                      style={{
-                        height: "96px",
-                        backgroundColor: item.src || "var(--accent)",
-                      }}
-                    />
-                  )}
-
-                  {item.type === "link" && item.src && (
-                    <a
-                      href={item.src}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="small link-dark text-break mb-2"
-                    >
-                      {item.src}
-                    </a>
-                  )}
-
-                  {item.text && <p className="small mb-0 text-break">{item.text}</p>}
-                  {item.type === "swatch" && item.src && (
-                    <p className="small fw-semibold mt-1 mb-0">
-                      {item.src.toUpperCase()}
-                    </p>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <ReadOnlyBoardCanvas
+          boardId={board._id}
+          items={board.items || []}
+          backgroundColor={board.backgroundColor || "#f7f3ec"}
+        />
 
         <form
           onSubmit={handleRemixSubmit}
           className="p-3 rounded-3 border"
           style={{ background: "var(--paper)" }}
         >
-          <h3 className="h5 mb-2">Remix into your account</h3>
-          <p className="small text-body-secondary mb-3">
+          <h3 className="h5 mb-1">Remix into your account</h3>
+          <p className="small text-body-secondary mb-2">
             Create an editable copy of this board in your workspace while crediting the
             original.
           </p>

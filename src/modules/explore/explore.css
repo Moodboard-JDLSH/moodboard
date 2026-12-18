@@ -100,12 +100,18 @@
 
 .explore-modal-dialog {
   width: 100%;
-  max-width: 880px;
-  max-height: 90vh;
+  max-width: 1040px;
+  max-height: 92vh;
   overflow-y: auto;
   background: #ffffff;
   color: var(--ink);
   border-radius: var(--radius);
   border: 1px solid rgb(23 20 18 / 0.14);
   box-shadow: 0 20px 50px rgb(23 20 18 / 0.24);
+}
+
+.explore-preview-canvas {
+  height: 52vh;
+  min-height: 340px;
+  max-height: 520px;
 }

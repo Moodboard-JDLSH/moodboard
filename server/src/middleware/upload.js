@@ -82,6 +82,7 @@ export async function saveValidatedImage(buffer) {
 
   return {
     url: `/uploads/${filename}`,
+    filename,
     mimeType: detected.mimeType,
     size: buffer.length,
   };

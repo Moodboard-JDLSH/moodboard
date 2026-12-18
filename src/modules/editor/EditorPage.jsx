@@ -192,14 +192,18 @@ function BoardEditorWorkspace({ boardId }) {
         if (currentBoard.myRole === "owner") {
           payload.visibility = currentBoard.visibility;
         }
-        await updateBoard(currentBoard._id, payload);
+        const data = await updateBoard(currentBoard._id, payload);
         if (revisionRef.current === targetRevision) {
+          if (data?.board) {
+            setBoard(data.board);
+          }
           dirtyRef.current = false;
           setSaveState("saved");
         } else {
           dirtyRef.current = true;
           setSaveState("dirty");
         }
+        return data?.board || currentBoard;
       } catch (err) {
         setSaveState("error");
         setSaveError(err.message || "Autosave failed");
@@ -594,14 +598,58 @@ function BoardEditorWorkspace({ boardId }) {
     }
   }
 
-  function handleUpdateBoardMeta(metaPatch) {
-    if (!canEdit) {
-      return;
+  async function handleUpdateBoardMeta(metaPatch, options = {}) {
+    if (!canEdit || !board) {
+      return null;
     }
-    revisionRef.current += 1;
-    dirtyRef.current = true;
-    setSaveState("dirty");
-    setBoard((prev) => (prev ? { ...prev, ...metaPatch } : prev));
+
+    if (!options.immediate) {
+      revisionRef.current += 1;
+      dirtyRef.current = true;
+      setSaveState("dirty");
+      setBoard((prev) => (prev ? { ...prev, ...metaPatch } : prev));
+      return null;
+    }
+
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
+
+    const nextBoard = { ...board, ...metaPatch };
+    const targetRevision = revisionRef.current + 1;
+    revisionRef.current = targetRevision;
+    setSaveState("saving");
+    setSaveError("");
+
+    try {
+      const payload = {
+        title: nextBoard.title,
+        category: nextBoard.category,
+        backgroundColor: nextBoard.backgroundColor || DEFAULT_BOARD_BACKGROUND,
+        tags: nextBoard.tags || [],
+        items,
+      };
+      if (board.myRole === "owner" && metaPatch.visibility !== undefined) {
+        payload.visibility = metaPatch.visibility;
+      } else if (board.myRole === "owner") {
+        payload.visibility = board.visibility;
+      }
+
+      const data = await updateBoard(board._id, payload);
+      const savedBoard = data?.board || nextBoard;
+      if (revisionRef.current === targetRevision) {
+        dirtyRef.current = false;
+        setSaveState("saved");
+      }
+      setBoard(savedBoard);
+      return savedBoard;
+    } catch (err) {
+      setSaveState("error");
+      const message = err.message || "Unable to save board details";
+      setSaveError(message);
+      throw err;
+    }
   }
 
   async function handleExportPng() {

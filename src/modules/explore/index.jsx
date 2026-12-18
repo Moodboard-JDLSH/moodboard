@@ -448,8 +448,10 @@ export default function Explore() {
       <BoardPreviewModal
         board={previewBoard}
         currentUserId={user?._id || ""}
+        activeTag={activeTag}
         busyAction={busyAction}
         onClose={() => setPreviewBoardId("")}
+        onSelectTag={setActiveTag}
         onLike={handleLike}
         onSave={handleSave}
         onFollow={handleFollow}
